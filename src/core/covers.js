@@ -50,12 +50,13 @@ export function salvarNoCache(livro, dados) {
       delete cache[k];
     }
   }
+  const existente = obterDoCache(livro) || {};
   const entry = {
-    capa: dados.capa || '',
-    paginas: dados.paginas || null,
-    genero: dados.genero || '',
-    anoPublicacao: dados.anoPublicacao || null,
-    tipo: dados.tipo || '',
+    capa: dados.capa || existente.capa || '',
+    paginas: dados.paginas || existente.paginas || null,
+    genero: dados.genero || existente.genero || '',
+    anoPublicacao: dados.anoPublicacao || existente.anoPublicacao || null,
+    tipo: dados.tipo || existente.tipo || '',
     ts: agora,
   };
   for (const k of chavesCache(livro)) {
@@ -123,7 +124,7 @@ function correspondeLivro(livro, candTitulo, candAutores) {
   );
 }
 
-function testarImagem(url, timeoutMs = 6500) {
+export function testarImagem(url, timeoutMs = 6500) {
   if (!url || typeof Image === 'undefined') return Promise.resolve(false);
   return new Promise((resolve) => {
     const img = new Image();
@@ -265,6 +266,22 @@ async function buscarGoogleBooks(livro, query, { preferirPt = true, validarMatch
       return score(vb) - score(va);
     });
 
+    const melhorPaginas =
+      ordenado
+        .map((it) => it.volumeInfo?.pageCount)
+        .find((p) => Number.isFinite(p) && p > 0) || null;
+    const melhorAno =
+      ordenado
+        .map((it) => {
+          const m = /^(\d{4})/.exec(String(it.volumeInfo?.publishedDate || ''));
+          return m ? Number(m[1]) : null;
+        })
+        .find(Boolean) || null;
+    const melhorGenero =
+      ordenado
+        .map((it) => palpitarGenero((it.volumeInfo?.categories || []).join(' ')))
+        .find(Boolean) || '';
+
     for (const item of ordenado) {
       const v = item.volumeInfo || {};
       const rawThumb =
@@ -274,11 +291,11 @@ async function buscarGoogleBooks(livro, query, { preferirPt = true, validarMatch
         v.imageLinks?.smallThumbnail ||
         '';
       const capa = normalizarUrlGoogleBooks(rawThumb);
-      const paginas = Number.isFinite(v.pageCount) && v.pageCount > 0 ? v.pageCount : null;
+      const paginas = (Number.isFinite(v.pageCount) && v.pageCount > 0 ? v.pageCount : null) || melhorPaginas;
       const yearMatch = /^(\d{4})/.exec(String(v.publishedDate || ''));
-      const anoPublicacao = yearMatch ? Number(yearMatch[1]) : null;
+      const anoPublicacao = (yearMatch ? Number(yearMatch[1]) : null) || melhorAno;
       const categorias = Array.isArray(v.categories) ? v.categories.join(' ') : '';
-      const genero = palpitarGenero(categorias);
+      const genero = palpitarGenero(categorias) || melhorGenero;
 
       if (capa && (await testarImagem(capa))) {
         return { capa, paginas, anoPublicacao, genero };
@@ -290,9 +307,9 @@ async function buscarGoogleBooks(livro, query, { preferirPt = true, validarMatch
       const yearMatch = /^(\d{4})/.exec(String(first.publishedDate || ''));
       return {
         capa: '',
-        paginas: Number.isFinite(first.pageCount) && first.pageCount > 0 ? first.pageCount : null,
-        anoPublicacao: yearMatch ? Number(yearMatch[1]) : null,
-        genero: palpitarGenero((first.categories || []).join(' ')),
+        paginas: (Number.isFinite(first.pageCount) && first.pageCount > 0 ? first.pageCount : null) || melhorPaginas,
+        anoPublicacao: (yearMatch ? Number(yearMatch[1]) : null) || melhorAno,
+        genero: palpitarGenero((first.categories || []).join(' ')) || melhorGenero,
       };
     }
     return null;
@@ -381,18 +398,16 @@ async function buscarOpenLibraryPorQuery(livro, query) {
 }
 
 export async function buscarMetadadosLivro(livro, { forcar = false } = {}) {
-  if (!forcar) {
-    const cached = obterDoCache(livro);
-    if (cached && cached.capa) {
-      return cached;
-    }
+  const cached = !forcar ? obterDoCache(livro) : null;
+  if (cached && cached.capa && (cached.paginas || livro.paginas)) {
+    return cached;
   }
 
-  let capa = '';
-  let paginas = null;
-  let genero = '';
-  let anoPublicacao = null;
-  let tipo = '';
+  let capa = cached?.capa || '';
+  let paginas = cached?.paginas || null;
+  let genero = cached?.genero || '';
+  let anoPublicacao = cached?.anoPublicacao || null;
+  let tipo = cached?.tipo || '';
 
   const isbn = String(livro.isbn || '').replace(/[^0-9Xx]/g, '');
   const titulo = String(livro.titulo || '').trim();
@@ -401,10 +416,10 @@ export async function buscarMetadadosLivro(livro, { forcar = false } = {}) {
   let tituloOficialBr = '';
 
   // 1. Se tiver ISBN brasileiro: tenta BrasilAPI, depois Open Library por ISBN
-  if (isbn && isIsbnBrasileiro(isbn)) {
+  if (isbn && isIsbnBrasileiro(isbn) && (!capa || !paginas)) {
     const br = await buscarBrasilApiPorIsbn(isbn);
     if (br) {
-      capa = br.capa || capa;
+      capa = capa || br.capa;
       paginas = paginas || br.paginas;
       anoPublicacao = anoPublicacao || br.anoPublicacao;
       genero = genero || br.genero;
@@ -419,37 +434,49 @@ export async function buscarMetadadosLivro(livro, { forcar = false } = {}) {
   if (!capa && titulo) {
     const apple = await buscarAppleBooksBr(livro, tituloOficialBr);
     if (apple) {
-      capa = apple.capa || capa;
+      capa = capa || apple.capa;
       anoPublicacao = anoPublicacao || apple.anoPublicacao;
       genero = genero || apple.genero;
     }
   }
 
-  // 3. Google Books (ISBN BR e busca em portugues com validacao de titulo/autor)
-  if (!capa && isbn) {
+  // 3. Google Books (ISBN ou titulo+autor, inclusive para buscar paginas mesmo se ja houver capa)
+  if ((!capa || !paginas) && isbn) {
     const gbIsbn = await buscarGoogleBooks(livro, `isbn:${isbn}`, {
       preferirPt: false,
       validarMatch: false,
     });
     if (gbIsbn) {
-      capa = gbIsbn.capa || capa;
+      capa = capa || gbIsbn.capa;
       paginas = paginas || gbIsbn.paginas;
       anoPublicacao = anoPublicacao || gbIsbn.anoPublicacao;
       genero = genero || gbIsbn.genero;
     }
   }
 
-  if (!capa && titulo) {
+  if ((!capa || !paginas) && titulo) {
     const qNatural = [titulo, autor].filter(Boolean).join(' ');
     const gbPt = await buscarGoogleBooks(livro, qNatural, {
       preferirPt: true,
       validarMatch: true,
     });
     if (gbPt) {
-      capa = gbPt.capa || capa;
+      capa = capa || gbPt.capa;
       paginas = paginas || gbPt.paginas;
       anoPublicacao = anoPublicacao || gbPt.anoPublicacao;
       genero = genero || gbPt.genero;
+    }
+    if (!paginas && !livro.paginas) {
+      const gbAny = await buscarGoogleBooks(livro, qNatural, {
+        preferirPt: false,
+        validarMatch: true,
+      });
+      if (gbAny) {
+        capa = capa || gbAny.capa;
+        paginas = paginas || gbAny.paginas;
+        anoPublicacao = anoPublicacao || gbAny.anoPublicacao;
+        genero = genero || gbAny.genero;
+      }
     }
   }
 
@@ -460,7 +487,7 @@ export async function buscarMetadadosLivro(livro, { forcar = false } = {}) {
 
   // 5. Open Library Search com validacao estrita de titulo + autor
   const precisaMetadados =
-    !capa || !livro.paginas || !livro.genero || !livro.anoPublicacao;
+    !capa || (!paginas && !livro.paginas) || (!genero && !livro.genero) || (!anoPublicacao && !livro.anoPublicacao);
   if (precisaMetadados && titulo) {
     const ol = await buscarOpenLibraryPorQuery(livro, [titulo, autor].filter(Boolean).join(' '));
     if (ol) {
@@ -477,6 +504,85 @@ export async function buscarMetadadosLivro(livro, { forcar = false } = {}) {
     salvarNoCache(livro, resultado);
   }
   return resultado;
+}
+
+export async function buscarPaginasLivro(livro) {
+  if (!livro) return { paginas: null, genero: '', anoPublicacao: null };
+  const cached = obterDoCache(livro);
+  if (cached?.paginas && Number(cached.paginas) > 0) {
+    return {
+      paginas: cached.paginas,
+      genero: cached.genero || '',
+      anoPublicacao: cached.anoPublicacao || null,
+    };
+  }
+
+  let paginas = null;
+  let genero = cached?.genero || '';
+  let anoPublicacao = cached?.anoPublicacao || null;
+
+  const isbn = String(livro.isbn || '').replace(/[^0-9Xx]/g, '');
+  const titulo = String(livro.titulo || '').trim();
+  const autor = String(livro.autor || '').trim();
+
+  if (isbn && isIsbnBrasileiro(isbn)) {
+    const br = await buscarBrasilApiPorIsbn(isbn);
+    if (br) {
+      paginas = paginas || br.paginas;
+      genero = genero || br.genero;
+      anoPublicacao = anoPublicacao || br.anoPublicacao;
+    }
+  }
+
+  if (!paginas && isbn) {
+    const gbIsbn = await buscarGoogleBooks(livro, `isbn:${isbn}`, {
+      preferirPt: false,
+      validarMatch: false,
+    });
+    if (gbIsbn) {
+      paginas = paginas || gbIsbn.paginas;
+      genero = genero || gbIsbn.genero;
+      anoPublicacao = anoPublicacao || gbIsbn.anoPublicacao;
+    }
+  }
+
+  if (!paginas && titulo) {
+    const qNatural = [titulo, autor].filter(Boolean).join(' ');
+    const gbPt = await buscarGoogleBooks(livro, qNatural, {
+      preferirPt: true,
+      validarMatch: true,
+    });
+    if (gbPt) {
+      paginas = paginas || gbPt.paginas;
+      genero = genero || gbPt.genero;
+      anoPublicacao = anoPublicacao || gbPt.anoPublicacao;
+    }
+    if (!paginas) {
+      const gbAny = await buscarGoogleBooks(livro, qNatural, {
+        preferirPt: false,
+        validarMatch: true,
+      });
+      if (gbAny) {
+        paginas = paginas || gbAny.paginas;
+        genero = genero || gbAny.genero;
+        anoPublicacao = anoPublicacao || gbAny.anoPublicacao;
+      }
+    }
+  }
+
+  if (!paginas && titulo) {
+    const ol = await buscarOpenLibraryPorQuery(livro, [titulo, autor].filter(Boolean).join(' '));
+    if (ol) {
+      paginas = paginas || ol.paginas;
+      genero = genero || ol.genero;
+      anoPublicacao = anoPublicacao || ol.anoPublicacao;
+    }
+  }
+
+  if (paginas || genero || anoPublicacao) {
+    salvarNoCache(livro, { paginas, genero, anoPublicacao });
+  }
+  return { paginas, genero, anoPublicacao };
 }
 
 const SUGESTOES_CACHE = new Map();
@@ -698,7 +804,12 @@ export async function enriquecerLivros(
         livro.capa = meta.capa;
         mudou = true;
       }
-      if (meta.paginas && (!livro.paginas || Number(livro.paginas) <= 0)) {
+      if (
+        meta.paginas &&
+        !livro._paginasManual &&
+        !livro._paginasErro &&
+        (!livro.paginas || Number(livro.paginas) <= 0)
+      ) {
         livro.paginas = meta.paginas;
         mudou = true;
       }

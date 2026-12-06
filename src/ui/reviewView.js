@@ -2,10 +2,18 @@ import { GENEROS, TIPOS } from '../data/generos.js';
 import { criarLivroVazio } from '../core/csvParser.js';
 import {
   buscarMetadadosLivro,
+  buscarPaginasLivro,
   buscarSugestoesLivros,
   enriquecerLivros,
   salvarNoCache,
 } from '../core/covers.js';
+import {
+  aplicarMascaraDataBr,
+  dataBrParaIso,
+  isoParaDataBr,
+  plural,
+} from '../core/format.js';
+import { deduplicarLivros, encontrarIndicesDuplicados } from '../core/metrics.js';
 import { temDadosNoRascunho } from '../core/storage.js';
 
 const esc = (s) =>
@@ -17,14 +25,44 @@ const esc = (s) =>
     "'": '&#39;',
   }[c]));
 
-function contarPendentes(livros) {
-  return livros.filter((l) => !l.genero || !l.paginas || Number(l.paginas) <= 0).length;
+export const PAGINAS_ERRO_MSG = 'Use um número entre 1 e 5000';
+export const GERAR_DESABILITADO_MSG = 'Adicione pelo menos 1 livro com número de páginas';
+const OPCOES_STATUS = ['Concluído'];
+
+export function validarPaginasInput(rawValue) {
+  const txt = String(rawValue ?? '').trim();
+  if (!txt) {
+    return { valido: true, vazio: true, valor: null, erro: '' };
+  }
+  const num = Number(txt);
+  if (!Number.isInteger(num) || num < 1 || num > 5000) {
+    return { valido: false, vazio: false, valor: null, erro: PAGINAS_ERRO_MSG };
+  }
+  return { valido: true, vazio: false, valor: num, erro: '' };
 }
 
-function temObraPronta(livros) {
-  return livros.some(
-    (l) => l.status === 'Concluído' && String(l.titulo || '').trim().length > 0
+function contarPendentes(livros) {
+  return deduplicarLivros(livros).filter(
+    (l) =>
+      l.status === 'Concluído' &&
+      (!l.genero || !l.paginas || Number(l.paginas) <= 0 || l._paginasErro)
+  ).length;
+}
+
+export function temObraPronta(livros) {
+  return deduplicarLivros(livros).some(
+    (l) =>
+      l.status === 'Concluído' &&
+      String(l.titulo || '').trim().length > 0 &&
+      Number.isFinite(Number(l.paginas)) &&
+      Number(l.paginas) > 0 &&
+      !l._paginasErro
   );
+}
+
+export function formatarResumoRevisao(livros, ano) {
+  const qtd = deduplicarLivros(livros).filter((l) => l.status === 'Concluído').length;
+  return `<strong>${qtd}</strong> ${plural(qtd, 'obra', 'obras')} em ${ano}.`;
 }
 
 export function mountReviewView(container, state, callbacks) {
@@ -36,6 +74,17 @@ export function mountReviewView(container, state, callbacks) {
   let acOpenIdx = -1;
   let acItems = [];
   let acHighlight = -1;
+  let undoTimer = null;
+  let undoSnapshot = null;
+  let undoMessage = '';
+  let barResizeObserver = null;
+
+  const limparUndo = () => {
+    clearTimeout(undoTimer);
+    undoTimer = null;
+    undoSnapshot = null;
+    undoMessage = '';
+  };
 
   const closeAutocomplete = () => {
     clearTimeout(acTimer);
@@ -60,21 +109,14 @@ export function mountReviewView(container, state, callbacks) {
     acHighlight = -1;
   };
 
-  const formatarResumo = (livros) => {
-    const concluidos = livros.filter((l) => l.status === 'Concluído').length;
-    const abandonados = livros.filter((l) => l.status === 'Abandonado').length;
-    const detalhes =
-      abandonados > 0
-        ? `${concluidos} ${concluidos === 1 ? 'concluído' : 'concluídos'} e ${abandonados} ${abandonados === 1 ? 'abandonado' : 'abandonados'}`
-        : `${concluidos} ${concluidos === 1 ? 'concluído' : 'concluídos'}`;
-    return `<strong>${livros.length}</strong> ${livros.length === 1 ? 'livro encontrado' : 'livros encontrados'} em ${state.ano} (${detalhes}).`;
-  };
+  const formatarResumo = (livros) => formatarResumoRevisao(livros, state.ano);
 
   const render = () => {
     closeAutocomplete();
     const livros = state.livros;
     const pendentes = contarPendentes(livros);
     const podeGerar = temObraPronta(livros);
+    const duplicados = encontrarIndicesDuplicados(livros);
 
     const anosSelect =
       state.anosDisponiveis && state.anosDisponiveis.length > 0
@@ -105,16 +147,25 @@ export function mountReviewView(container, state, callbacks) {
               }
               <button type="button" id="btn-clear-all" class="btn btn-secondary btn-sm">Limpar tudo</button>
               <button type="button" id="btn-back-home" class="btn btn-secondary btn-sm">← Início</button>
-              <button type="button" id="btn-generate-top" class="btn btn-primary btn-sm" ${podeGerar ? '' : 'disabled'}>Gerar stories →</button>
+              <button type="button" id="btn-generate-top" class="btn btn-primary btn-sm" ${podeGerar ? '' : `disabled title="${GERAR_DESABILITADO_MSG}"`}>Gerar stories →</button>
             </div>
           </header>
+
+          ${
+            undoSnapshot
+              ? `<div class="undo-banner" id="undo-banner" role="status">
+                  <span>${esc(undoMessage)}</span>
+                  <button type="button" id="btn-undo-clear" class="btn btn-secondary btn-sm">Desfazer</button>
+                </div>`
+              : ''
+          }
 
           <div id="covers-progress" class="covers-progress" hidden></div>
 
           ${
             pendentes > 0
               ? `<div class="review-alert" id="review-alert">
-                  ${pendentes} ${pendentes === 1 ? 'livro está' : 'livros estão'} com páginas ou gênero vazios (destacados em amarelo).
+                  ${pendentes} ${plural(pendentes, 'livro está', 'livros estão')} com páginas ou gênero vazios (destacados em amarelo).
                 </div>`
               : ''
           }
@@ -123,12 +174,13 @@ export function mountReviewView(container, state, callbacks) {
             ${
               livros.length === 0
                 ? `<div class="status-banner">Nenhum livro listado em ${state.ano}. Clique em "+ Adicionar livro" abaixo ou troque o ano acima.</div>`
-                : livros.map((livro, idx) => renderBookRow(livro, idx)).join('')
+                : livros.map((livro, idx) => renderBookRow(livro, idx, duplicados.has(idx))).join('')
             }
           </section>
 
           <section class="quote-box">
             <h2>Frase do ano (opcional)</h2>
+            <label for="quote-text" class="sr-only">Frase do ano</label>
             <textarea id="quote-text" rows="2" placeholder="Cole aqui uma frase marcante que você anotou este ano...">${esc(state.fraseDoAno?.texto || '')}</textarea>
             <div class="quote-box-grid">
               <div class="field span-12" style="grid-column:auto">
@@ -144,9 +196,12 @@ export function mountReviewView(container, state, callbacks) {
 
           <footer class="review-bottom-bar">
             <button type="button" id="btn-add-book" class="btn btn-secondary">+ Adicionar livro</button>
-            <button type="button" id="btn-generate-bottom" class="btn btn-primary" ${podeGerar ? '' : 'disabled'}>
-              Gerar stories →
-            </button>
+            <div class="generate-action-wrap">
+              <span id="generate-hint" class="generate-hint" ${podeGerar ? 'hidden' : ''}>${GERAR_DESABILITADO_MSG}</span>
+              <button type="button" id="btn-generate-bottom" class="btn btn-primary" ${podeGerar ? '' : `disabled title="${GERAR_DESABILITADO_MSG}"`}>
+                Gerar stories →
+              </button>
+            </div>
           </footer>
         </main>
       </div>
@@ -160,17 +215,19 @@ export function mountReviewView(container, state, callbacks) {
       ? `<img class="cover-thumb" src="${esc(livro.capa)}" alt="Capa de ${esc(livro.titulo)}">`
       : `<div class="cover-placeholder">${esc(livro.titulo || 'Sem capa')}</div>`;
 
-  const renderBookRow = (livro, idx) => {
+  const renderBookRow = (livro, idx, isDuplicado = false) => {
     const semGenero = !livro.genero;
-    const semPaginas = !livro.paginas || Number(livro.paginas) <= 0;
+    const temErroPaginas = Boolean(livro._paginasErro);
+    const semPaginas = !temErroPaginas && (!livro.paginas || Number(livro.paginas) <= 0);
+    const valorPaginas = temErroPaginas ? livro._paginasTexto ?? '' : livro.paginas ?? '';
 
     return `
-      <article class="book-row" data-index="${idx}">
+      <article class="book-row${isDuplicado ? ' is-duplicate' : ''}" data-index="${idx}">
         <div class="book-cover-col">
           <div class="cover-preview-slot">${renderCoverThumb(livro)}</div>
           <label class="upload-cover-label">
             Enviar capa
-            <input type="file" accept="image/*" data-action="upload-cover" data-index="${idx}" hidden>
+            <input type="file" accept="image/*" data-action="upload-cover" data-index="${idx}" aria-label="Enviar capa" hidden>
           </label>
           <button type="button" class="btn-fetch-cover" data-action="fetch-cover" data-index="${idx}">
             Buscar capa
@@ -178,58 +235,65 @@ export function mountReviewView(container, state, callbacks) {
         </div>
 
         <div class="book-fields">
+          <div class="dup-warning" ${isDuplicado ? '' : 'hidden'}>Esse livro já está na lista</div>
+
           <div class="field field-title-ac">
-            <label>Título</label>
-            <input type="text" data-field="titulo" data-index="${idx}" value="${esc(livro.titulo)}" placeholder="Digite o título para buscar..." autocomplete="off">
+            <label for="book-titulo-${idx}">Título</label>
+            <input id="book-titulo-${idx}" type="text" data-field="titulo" data-index="${idx}" value="${esc(livro.titulo)}" placeholder="Digite o título para buscar..." autocomplete="off">
             <div class="ac-dropdown" data-ac-list="${idx}" role="listbox" hidden></div>
           </div>
 
           <div class="field">
-            <label>Autor</label>
-            <input type="text" data-field="autor" data-index="${idx}" value="${esc(livro.autor)}" placeholder="Nome do autor">
+            <label for="book-autor-${idx}">Autor</label>
+            <input id="book-autor-${idx}" type="text" data-field="autor" data-index="${idx}" value="${esc(livro.autor)}" placeholder="Nome do autor">
           </div>
 
           <div class="field span-3">
-            <label>Tipo</label>
-            <select data-field="tipo" data-index="${idx}">
+            <label for="book-tipo-${idx}">Tipo</label>
+            <select id="book-tipo-${idx}" data-field="tipo" data-index="${idx}">
               ${TIPOS.map((t) => `<option value="${t}" ${livro.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}
             </select>
           </div>
 
           <div class="field span-3 ${semGenero ? 'campo-vazio' : ''}">
-            <label>Gênero</label>
-            <select data-field="genero" data-index="${idx}">
+            <label for="book-genero-${idx}">Gênero</label>
+            <select id="book-genero-${idx}" data-field="genero" data-index="${idx}">
               <option value="">Selecione...</option>
               ${GENEROS.map((g) => `<option value="${g}" ${livro.genero === g ? 'selected' : ''}>${g}</option>`).join('')}
             </select>
           </div>
 
-          <div class="field span-2 ${semPaginas ? 'campo-vazio' : ''}">
-            <label>Páginas</label>
-            <input type="number" min="1" step="1" data-field="paginas" data-index="${idx}" value="${livro.paginas ?? ''}" placeholder="Ex.: 320">
+          <div class="field span-2 ${temErroPaginas ? 'campo-erro' : semPaginas ? 'campo-vazio' : ''}">
+            <label for="book-paginas-${idx}">Páginas</label>
+            <input id="book-paginas-${idx}" type="number" min="1" max="5000" step="1" data-field="paginas" data-index="${idx}" value="${esc(valorPaginas)}" placeholder="Ex.: 320">
+            <span class="field-error" ${temErroPaginas ? '' : 'hidden'}>${PAGINAS_ERRO_MSG}</span>
           </div>
 
           <div class="field span-2">
-            <label>Nota (0–5)</label>
-            <input type="number" min="0" max="5" step="1" data-field="nota" data-index="${idx}" value="${livro.nota ?? 0}">
+            <label for="book-nota-${idx}">Nota (0–5)</label>
+            <input id="book-nota-${idx}" type="number" min="0" max="5" step="1" data-field="nota" data-index="${idx}" value="${livro.nota ?? 0}">
           </div>
 
           <div class="field span-2">
-            <label>Trechos</label>
-            <input type="number" min="0" step="1" data-field="trechos" data-index="${idx}" value="${livro.trechos ?? 0}">
+            <label for="book-trechos-${idx}">Trechos</label>
+            <input id="book-trechos-${idx}" type="number" min="0" step="1" data-field="trechos" data-index="${idx}" value="${livro.trechos ?? 0}">
           </div>
 
           <div class="field span-4">
-            <label>Data de conclusão</label>
-            <input type="date" data-field="data" data-index="${idx}" value="${esc(livro.data)}">
+            <label for="book-data-${idx}">Data de conclusão</label>
+            <input id="book-data-${idx}" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" data-field="data" data-index="${idx}" value="${esc(isoParaDataBr(livro.data))}">
           </div>
 
-          <div class="field span-4">
-            <label>Status</label>
-            <select data-field="status" data-index="${idx}">
-              <option value="Concluído" selected>Concluído</option>
-            </select>
-          </div>
+          ${
+            OPCOES_STATUS.length > 1
+              ? `<div class="field span-4">
+                  <label for="book-status-${idx}">Status</label>
+                  <select id="book-status-${idx}" data-field="status" data-index="${idx}">
+                    ${OPCOES_STATUS.map((s) => `<option value="${s}" ${livro.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                  </select>
+                </div>`
+              : ''
+          }
 
           <div class="book-footer-actions">
             <span style="font-size:12px;opacity:.65">${livro.isbn ? `ISBN: ${esc(livro.isbn)}` : ''}</span>
@@ -238,6 +302,17 @@ export function mountReviewView(container, state, callbacks) {
         </div>
       </article>
     `;
+  };
+
+  const refreshDuplicateWarnings = () => {
+    const duplicados = encontrarIndicesDuplicados(state.livros);
+    container.querySelectorAll('.book-row').forEach((row) => {
+      const idx = Number(row.dataset.index);
+      const dup = duplicados.has(idx);
+      row.classList.toggle('is-duplicate', dup);
+      const warn = row.querySelector('.dup-warning');
+      if (warn) warn.hidden = !dup;
+    });
   };
 
   const updateRowDom = (idx, { force = false } = {}) => {
@@ -265,8 +340,15 @@ export function mountReviewView(container, state, callbacks) {
 
     const pagInput = row.querySelector('input[data-field="paginas"]');
     if (pagInput && (force || document.activeElement !== pagInput)) {
-      pagInput.value = livro.paginas ?? '';
-      pagInput.closest('.field')?.classList.toggle('campo-vazio', !livro.paginas || Number(livro.paginas) <= 0);
+      const temErroPaginas = Boolean(livro._paginasErro);
+      pagInput.value = temErroPaginas ? livro._paginasTexto ?? '' : livro.paginas ?? '';
+      const pagField = pagInput.closest('.field');
+      if (pagField) {
+        pagField.classList.toggle('campo-erro', temErroPaginas);
+        pagField.classList.toggle('campo-vazio', !temErroPaginas && (!livro.paginas || Number(livro.paginas) <= 0));
+        const errSpan = pagField.querySelector('.field-error');
+        if (errSpan) errSpan.hidden = !temErroPaginas;
+      }
     }
 
     const genSelect = row.querySelector('select[data-field="genero"]');
@@ -280,6 +362,7 @@ export function mountReviewView(container, state, callbacks) {
       isbnSpan.textContent = livro.isbn ? `ISBN: ${livro.isbn}` : '';
     }
 
+    refreshDuplicateWarnings();
     refreshSummaryAndAlert();
   };
 
@@ -306,12 +389,24 @@ export function mountReviewView(container, state, callbacks) {
     const podeGerar = temObraPronta(livros);
     const btnTop = container.querySelector('#btn-generate-top');
     const btnBottom = container.querySelector('#btn-generate-bottom');
-    if (btnTop) btnTop.disabled = !podeGerar;
-    if (btnBottom) btnBottom.disabled = !podeGerar;
+    const hintEl = container.querySelector('#generate-hint');
+    if (btnTop) {
+      btnTop.disabled = !podeGerar;
+      if (podeGerar) btnTop.removeAttribute('title');
+      else btnTop.setAttribute('title', GERAR_DESABILITADO_MSG);
+    }
+    if (btnBottom) {
+      btnBottom.disabled = !podeGerar;
+      if (podeGerar) btnBottom.removeAttribute('title');
+      else btnBottom.setAttribute('title', GERAR_DESABILITADO_MSG);
+    }
+    if (hintEl) {
+      hintEl.hidden = podeGerar;
+    }
 
     const existingAlert = container.querySelector('#review-alert');
     if (pendentes > 0) {
-      const msg = `${pendentes} ${pendentes === 1 ? 'livro está' : 'livros estão'} com páginas ou gênero vazios (destacados em amarelo).`;
+      const msg = `${pendentes} ${plural(pendentes, 'livro está', 'livros estão')} com páginas ou gênero vazios (destacados em amarelo).`;
       if (existingAlert) {
         existingAlert.textContent = msg;
       } else {
@@ -360,7 +455,7 @@ export function mountReviewView(container, state, callbacks) {
           item.genero || '',
         ].filter(Boolean);
         return `
-          <button type="button" class="ac-item${i === acHighlight ? ' active' : ''}" data-ac-pick="${i}" role="option">
+          <button type="button" class="ac-item${i === acHighlight ? ' active' : ''}" data-ac-pick="${i}" role="option" aria-selected="${i === acHighlight ? 'true' : 'false'}">
             ${
               item.capa
                 ? `<img class="ac-thumb" src="${esc(item.capa)}" alt="">`
@@ -374,6 +469,43 @@ export function mountReviewView(container, state, callbacks) {
         `;
       })
       .join('');
+    if (acHighlight >= 0) {
+      listEl.querySelector('.ac-item.active')?.scrollIntoView({ block: 'nearest' });
+    }
+  };
+
+  const buscarPaginasEmSegundoPlano = async (livro) => {
+    if (!livro || livro.paginas || livro._paginasManual || livro._paginasErro || livro._buscandoPaginas) {
+      return;
+    }
+    if (String(livro.titulo || '').trim().length < 2 && !livro.isbn) return;
+    const myRunId = enrichRunId;
+    livro._buscandoPaginas = true;
+    try {
+      const meta = await buscarPaginasLivro(livro);
+      if (cancelled || myRunId !== enrichRunId) return;
+      if (livro._paginasManual || livro.paginas || livro._paginasErro) return;
+      const curIdx = state.livros.indexOf(livro);
+      if (curIdx === -1) return;
+      let mudou = false;
+      if (meta?.paginas && Number(meta.paginas) > 0) {
+        livro.paginas = meta.paginas;
+        mudou = true;
+      }
+      if (meta?.genero && !livro.genero) {
+        livro.genero = meta.genero;
+        mudou = true;
+      }
+      if (meta?.anoPublicacao && !livro.anoPublicacao) {
+        livro.anoPublicacao = meta.anoPublicacao;
+      }
+      if (mudou) {
+        updateRowDom(curIdx);
+        onStateChange?.();
+      }
+    } finally {
+      livro._buscandoPaginas = false;
+    }
   };
 
   const applySuggestion = (idx, item) => {
@@ -385,6 +517,9 @@ export function mountReviewView(container, state, callbacks) {
       livro.capa = item.capa;
       livro.capaManual = false;
     }
+    livro._paginasManual = false;
+    livro._paginasErro = false;
+    livro._paginasTexto = undefined;
     if (item.paginas) livro.paginas = item.paginas;
     if (item.genero) livro.genero = item.genero;
     if (item.tipo) livro.tipo = item.tipo;
@@ -395,6 +530,9 @@ export function mountReviewView(container, state, callbacks) {
     closeAutocomplete();
     updateRowDom(idx, { force: true });
     onStateChange?.();
+    if (!livro.paginas) {
+      buscarPaginasEmSegundoPlano(livro);
+    }
   };
 
   const triggerAutocomplete = (idx, query) => {
@@ -462,7 +600,47 @@ export function mountReviewView(container, state, callbacks) {
   };
 
   const bindEvents = () => {
+    barResizeObserver?.disconnect();
+    barResizeObserver = null;
+    const reviewWrap = container.querySelector('.review-wrap');
+    const bottomBar = container.querySelector('.review-bottom-bar');
+    const syncBarPadding = () => {
+      if (reviewWrap && bottomBar) {
+        reviewWrap.style.setProperty('--review-bar-h', `${bottomBar.offsetHeight + 24}px`);
+      }
+    };
+    if (typeof ResizeObserver !== 'undefined' && reviewWrap && bottomBar) {
+      barResizeObserver = new ResizeObserver(syncBarPadding);
+      barResizeObserver.observe(bottomBar);
+    }
+    syncBarPadding();
+
+    reviewWrap?.addEventListener('focusin', (e) => {
+      const target = e.target;
+      if (target && target.matches && target.matches('input, select, textarea')) {
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    });
+
     container.querySelector('#btn-clear-all')?.addEventListener('click', () => {
+      const qtd = deduplicarLivros(state.livros).filter((l) => l.status === 'Concluído').length;
+      limparUndo();
+      if (qtd > 0) {
+        undoSnapshot = {
+          livros: state.livros.map((l) => ({ ...l })),
+          livrosAnoAnterior: (state.livrosAnoAnterior || []).map((l) => ({ ...l })),
+          fraseDoAno: { ...(state.fraseDoAno || { texto: '', livro: '', autor: '' }) },
+          registrosCsv: state.registrosCsv,
+          anosDisponiveis: [...(state.anosDisponiveis || [])],
+          ehExemplo: state.ehExemplo,
+        };
+        undoMessage = `${qtd} ${plural(qtd, 'livro removido', 'livros removidos')}.`;
+        undoTimer = setTimeout(() => {
+          limparUndo();
+          container.querySelector('#undo-banner')?.remove();
+        }, 6000);
+      }
+
       enrichRunId += 1;
       cancelled = false;
       state.livros = [criarLivroVazio(state.ano)];
@@ -473,6 +651,20 @@ export function mountReviewView(container, state, callbacks) {
       onClearDraft?.();
       render();
       container.querySelector('input[data-field="titulo"][data-index="0"]')?.focus();
+    });
+
+    container.querySelector('#btn-undo-clear')?.addEventListener('click', () => {
+      if (!undoSnapshot) return;
+      const snap = undoSnapshot;
+      limparUndo();
+      state.livros = snap.livros;
+      state.livrosAnoAnterior = snap.livrosAnoAnterior;
+      state.fraseDoAno = snap.fraseDoAno;
+      state.registrosCsv = snap.registrosCsv;
+      state.anosDisponiveis = snap.anosDisponiveis;
+      state.ehExemplo = snap.ehExemplo;
+      onStateChange?.();
+      render();
     });
 
     container.querySelector('#btn-back-home')?.addEventListener('click', () => {
@@ -528,19 +720,35 @@ export function mountReviewView(container, state, callbacks) {
 
       const livro = state.livros[idx];
       if (field === 'paginas') {
-        const val = parseInt(target.value, 10);
-        livro.paginas = Number.isFinite(val) && val > 0 ? val : null;
-        target.closest('.field')?.classList.toggle('campo-vazio', !livro.paginas);
+        const res = validarPaginasInput(target.value);
+        livro._paginasManual = true;
+        livro._paginasTexto = target.value;
+        livro._paginasErro = !res.valido;
+        livro.paginas = res.valido ? res.valor : null;
+        const fieldEl = target.closest('.field');
+        if (fieldEl) {
+          fieldEl.classList.toggle('campo-erro', !res.valido);
+          fieldEl.classList.toggle('campo-vazio', res.valido && res.vazio);
+          const errSpan = fieldEl.querySelector('.field-error');
+          if (errSpan) errSpan.hidden = res.valido;
+        }
       } else if (field === 'nota') {
         const val = Number(target.value);
         livro.nota = Number.isFinite(val) ? Math.max(0, Math.min(5, Math.round(val))) : 0;
       } else if (field === 'trechos') {
         const val = parseInt(target.value, 10);
         livro.trechos = Number.isFinite(val) && val >= 0 ? val : 0;
+      } else if (field === 'data') {
+        const masked = aplicarMascaraDataBr(target.value);
+        target.value = masked;
+        livro.data = dataBrParaIso(masked);
       } else {
         livro[field] = target.value;
         if (field === 'genero') {
           target.closest('.field')?.classList.toggle('campo-vazio', !livro.genero);
+        }
+        if (field === 'titulo' || field === 'autor') {
+          refreshDuplicateWarnings();
         }
       }
 
@@ -568,6 +776,7 @@ export function mountReviewView(container, state, callbacks) {
       if (!Number.isInteger(idx) || acOpenIdx !== idx) return;
 
       if (e.key === 'Escape') {
+        e.preventDefault();
         closeAutocomplete();
         return;
       }
@@ -584,9 +793,12 @@ export function mountReviewView(container, state, callbacks) {
         acHighlight = acHighlight <= 0 ? acItems.length - 1 : acHighlight - 1;
         const listEl = container.querySelector(`[data-ac-list="${idx}"]`);
         if (listEl) renderAcItems(listEl);
-      } else if (e.key === 'Enter' && acHighlight >= 0 && acItems[acHighlight]) {
-        e.preventDefault();
-        applySuggestion(idx, acItems[acHighlight]);
+      } else if (e.key === 'Enter' && acItems.length > 0) {
+        const pickIdx = acHighlight >= 0 ? acHighlight : 0;
+        if (acItems[pickIdx]) {
+          e.preventDefault();
+          applySuggestion(idx, acItems[pickIdx]);
+        }
       }
     });
 
@@ -648,8 +860,16 @@ export function mountReviewView(container, state, callbacks) {
       }
       if (!Number.isInteger(idx) || (field !== 'autor' && field !== 'titulo')) return;
       const livro = state.livros[idx];
-      if (!livro || livro.capa || livro.capaManual || livro._autoBuscando) return;
-      if (String(livro.titulo || '').trim().length < 2 || String(livro.autor || '').trim().length < 2) return;
+      if (!livro || livro._autoBuscando) return;
+      const precisaCapa = !livro.capa && !livro.capaManual;
+      const precisaPaginas = !livro.paginas && !livro._paginasManual && !livro._paginasErro;
+      if (!precisaCapa && !precisaPaginas) return;
+      if (String(livro.titulo || '').trim().length < 2 || (!livro.isbn && String(livro.autor || '').trim().length < 2)) {
+        if (precisaPaginas && String(livro.titulo || '').trim().length >= 2) {
+          buscarPaginasEmSegundoPlano(livro);
+        }
+        return;
+      }
 
       const myRunId = enrichRunId;
       livro._autoBuscando = true;
@@ -663,7 +883,7 @@ export function mountReviewView(container, state, callbacks) {
           livro.capa = meta.capa;
           mudou = true;
         }
-        if (meta.paginas && !livro.paginas) {
+        if (meta.paginas && !livro.paginas && !livro._paginasManual && !livro._paginasErro) {
           livro.paginas = meta.paginas;
           mudou = true;
         }
@@ -711,7 +931,9 @@ export function mountReviewView(container, state, callbacks) {
             livro.capa = meta.capa;
             livro.capaManual = false;
           }
-          if (meta.paginas && !livro.paginas) livro.paginas = meta.paginas;
+          if (meta.paginas && !livro.paginas && !livro._paginasManual && !livro._paginasErro) {
+            livro.paginas = meta.paginas;
+          }
           if (meta.genero && !livro.genero) livro.genero = meta.genero;
           if (meta.anoPublicacao && !livro.anoPublicacao) livro.anoPublicacao = meta.anoPublicacao;
           onStateChange?.();
@@ -738,6 +960,9 @@ export function mountReviewView(container, state, callbacks) {
 
   return () => {
     cancelled = true;
+    barResizeObserver?.disconnect();
+    barResizeObserver = null;
+    limparUndo();
     closeAutocomplete();
     document.removeEventListener('click', onDocClick);
   };

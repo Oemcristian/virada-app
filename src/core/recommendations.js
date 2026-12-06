@@ -2,6 +2,7 @@ import catalogoPadrao from '../data/recomendacoes.json' with { type: 'json' };
 import { AMAZON_TAG } from '../config.js';
 import { normalizarTexto } from '../data/generos.js';
 import { obterDoCache } from './covers.js';
+import { plural } from './format.js';
 
 const SUBJECT_EN_POR_GENERO = {
   romance: 'romance',
@@ -64,7 +65,13 @@ export function linkAmazonAfiliado(asin, tag = AMAZON_TAG) {
 export function capaRecomendacaoOpenLibrary(item) {
   const isbn = String(item?.isbn10 || item?.asin || '').replace(/[^0-9Xx]/g, '');
   if (!isbn) return '';
-  return `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
+  return `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`;
+}
+
+export function capaRecomendacaoAmazon(item) {
+  const isbn = String(item?.isbn10 || item?.asin || '').replace(/[^0-9Xx]/g, '');
+  if (!isbn) return '';
+  return `https://images-na.ssl-images-amazon.com/images/P/${isbn}.01.MZZZZZZZ.jpg`;
 }
 
 function coletarConjuntoLidos(livros = []) {
@@ -127,6 +134,7 @@ function enriquecerItemSaida(item, extras = {}) {
     regras: extras.regras || [],
     linkAmazon: linkAmazonAfiliado(asin),
     capaUrl: cached?.capa || olUrl,
+    capaFallbackAmazon: capaRecomendacaoAmazon({ isbn10, asin }),
   };
 }
 
@@ -196,7 +204,7 @@ export function calcularRecomendacoes({
         regras.push('autor(+5)');
         melhorRegra = {
           peso: 5,
-          texto: `Porque você leu ${autorDoAnoQtd} ${autorDoAnoQtd === 1 ? 'livro' : 'livros'} de ${autorDoAnoNome}`,
+          texto: `Porque você leu ${autorDoAnoQtd} ${plural(autorDoAnoQtd, 'livro', 'livros')} de ${autorDoAnoNome}`,
         };
       }
 

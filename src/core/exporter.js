@@ -1,7 +1,6 @@
 import { toCanvas } from 'html-to-image';
 import JSZip from 'jszip';
-
-const fmt = (n) => Number(n).toLocaleString('pt-BR');
+import { fmt } from './format.js';
 
 const dataUrlCache = new Map();
 
@@ -89,7 +88,7 @@ async function prepararImagensNoClone(clone) {
   );
 }
 
-function finalizarEstadosNoClone(clone) {
+export function finalizarEstadosNoClone(clone) {
   clone.classList.add('on');
 
   clone
@@ -104,7 +103,7 @@ function finalizarEstadosNoClone(clone) {
     });
 
   clone.querySelectorAll('.count').forEach((el) => {
-    const to = Number(el.dataset.to || 0);
+    const to = Math.max(0, Number(el.dataset.to) || 0);
     el.textContent = fmt(to);
   });
 
@@ -118,25 +117,33 @@ function finalizarEstadosNoClone(clone) {
     row.style.animation = 'none';
   });
 
-  // Assinatura discreta nas imagens exportadas (Seção 12.1)
+  // Assinatura discreta em todos os PNGs exportados
   if (!clone.querySelector('.export-wm')) {
     const wm = document.createElement('div');
     wm.className = 'export-wm';
-    wm.textContent = 'faça o seu em paginasviradas.com.br';
+    wm.textContent = 'paginasviradas.com.br';
     clone.appendChild(wm);
   }
 
-  // No card de recomendação exportado, esconde botão/aviso de afiliado e exibe o domínio (Seção 12.3)
+  // No card de recomendação exportado, remove qualquer texto/link/imagem da Amazon
   if (clone.dataset.cardId === 'rec' || clone.classList.contains('rec')) {
     clone.querySelectorAll('.rec-cta, .rec-disclosure, .rec-alt-cta').forEach((el) => {
-      el.style.display = 'none';
+      el.remove();
     });
-    clone.querySelectorAll('.rec-alt').forEach((el) => {
+    clone.querySelectorAll('.rec-alt, a[href*="amazon"]').forEach((el) => {
       el.removeAttribute('href');
+      el.removeAttribute('target');
+      el.removeAttribute('rel');
+    });
+    clone.querySelectorAll('img').forEach((img) => {
+      const src = img.getAttribute('src') || '';
+      if (img.dataset?.noExport === 'true' || /amazon\.com|ssl-images-amazon\.com/i.test(src)) {
+        img.remove();
+      }
     });
     const exportUrl = clone.querySelector('.rec-export-url');
     if (exportUrl) {
-      exportUrl.style.display = 'block';
+      exportUrl.style.display = 'none';
     }
   }
 }

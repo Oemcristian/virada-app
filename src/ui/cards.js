@@ -1,3 +1,5 @@
+import { fmt, formatarAlturaPilha, formatarDiferencaPilha, plural } from '../core/format.js';
+
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MESES_COMPLETOS = [
   'janeiro',
@@ -51,8 +53,6 @@ const REFS_ALTAS = [
   { id: 'poste', nome: 'poste', art: 'um poste', prep: 'um poste', altura: 9.0, color: '#dfe5ea' },
 ];
 
-const fmt = (n) => Number(n).toLocaleString('pt-BR');
-
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;',
@@ -81,6 +81,13 @@ const renderCover = (book, style = '', extraClass = '') => {
     return `<img class="${cls}" src="${esc(book.capa)}" alt="${esc(book.titulo)}" style="${style}">`;
   }
   return `<div class="${cls} fake" style="${style}"><span>${esc(book.titulo || 'Livro')}</span><i></i><span style="font-weight:600;font-size:.85em">${esc(book.autor || '')}</span></div>`;
+};
+
+const renderStars = (nota) => {
+  const n = Math.max(0, Math.min(5, Math.round(Number(nota) || 0)));
+  const cheias = '★'.repeat(n);
+  const vazias = n < 5 ? `<span class="star-empty" aria-hidden="true">${'★'.repeat(5 - n)}</span>` : '';
+  return `<span class="stars-wrap" aria-label="${n} de 5 estrelas">${cheias}${vazias}</span>`;
 };
 
 function selecionarReferenciasPilha(alturaM) {
@@ -310,8 +317,11 @@ function renderTowerSvg(alturaM, refs) {
 
   const labels = itens
     .map((it, i) => {
-      if (it.tipo === 'voce') return lab(coords[i] + 2, 'você', m2(alturaM), '#FF48B0');
-      return lab(coords[i], it.ref.nome, m2(it.ref.altura), it.ref.color);
+      if (it.tipo === 'voce') {
+        return lab(coords[i] + 2, 'você', formatarAlturaPilha(alturaM), '#FF48B0');
+      }
+      const refVal = it.ref.altura < 1 ? formatarAlturaPilha(it.ref.altura) : m2(it.ref.altura);
+      return lab(coords[i], it.ref.nome, refVal, it.ref.color);
     })
     .join('');
 
@@ -347,9 +357,18 @@ function montarTextoLinhaDoTempo(m) {
   const pico = [...ativos].sort((a, b) => b.livros.length - a.livros.length)[0];
 
   if (ativos.length === 1) {
-    return `Suas leituras se concentraram em ${primeiro}, com ${pico.livros.length} ${pico.livros.length === 1 ? 'obra concluída' : 'obras concluídas'}.`;
+    return `Suas leituras se concentraram em ${primeiro}, com ${pico.livros.length} ${plural(pico.livros.length, 'obra concluída', 'obras concluídas')}.`;
   }
-  return `De ${primeiro} a ${ultimo}, com destaque para ${MESES_COMPLETOS[pico.index]} (${pico.livros.length} ${pico.livros.length === 1 ? 'obra' : 'obras'}).`;
+
+  const todosEmpatados = ativos.every((mes) => mes.livros.length === ativos[0].livros.length);
+  if (todosEmpatados) {
+    if (ativos[0].livros.length === 1) {
+      return `De ${primeiro} a ${ultimo}, uma leitura por mês, constante o ano todo.`;
+    }
+    return `De ${primeiro} a ${ultimo}, ${ativos[0].livros.length} leituras por mês, constante o ano todo.`;
+  }
+
+  return `De ${primeiro} a ${ultimo}, com destaque para ${MESES_COMPLETOS[pico.index]} (${pico.livros.length} ${plural(pico.livros.length, 'obra', 'obras')}).`;
 }
 
 function perfilProvisorio(m) {
@@ -357,11 +376,11 @@ function perfilProvisorio(m) {
   const count = m.generoDoAno?.obras || m.obras;
   return {
     nome: `${genero} na Veia`,
-    texto: `${m.obras} ${m.obras === 1 ? 'obra concluída' : 'obras concluídas'} e ${fmt(m.total)} páginas viradas ao longo de ${m.ano}.`,
+    texto: `${m.obras} ${plural(m.obras, 'obra concluída', 'obras concluídas')} e ${fmt(m.total)} ${plural(m.total, 'página virada', 'páginas viradas')} ao longo de ${m.ano}.`,
     valor: String(count),
     selo: m.generoDoAno
-      ? `de ${m.obras} obras em ${genero.toLowerCase()}`
-      : `obras concluídas em ${m.ano}`,
+      ? `de ${m.obras} ${plural(m.obras, 'obra', 'obras')} em ${genero.toLowerCase()}`
+      : `${plural(m.obras, 'obra concluída', 'obras concluídas')} em ${m.ano}`,
     traco: null,
     livrosOrbita: m.generoDoAno?.livros?.length ? m.generoDoAno.livros : m.concluidos,
   };
@@ -379,7 +398,7 @@ export function renderRecommendationCardInnerHtml(recomendacoes) {
     <div class="rec-main">
       <div class="rec-cover-wrap">
         <div class="cv fake rec-cover-fb"><span>${esc(d.titulo)}</span><i></i><span style="font-weight:600;font-size:.85em">${esc(d.autor || '')}</span></div>
-        ${d.capaUrl ? `<img class="cv rec-cover-img" src="${esc(d.capaUrl)}" alt="${esc(d.titulo)}">` : ''}
+        ${d.capaUrl ? `<img class="cv rec-cover-img" src="${esc(d.capaUrl)}" alt="${esc(d.titulo)}" data-fallback-amazon="${esc(d.capaFallbackAmazon || '')}" data-isbn10="${esc(d.isbn10 || '')}">` : ''}
       </div>
       <div class="rec-info">
         <div class="rec-badges">
@@ -432,12 +451,6 @@ export function buildCardsData(m, options = {}) {
   const books = m.concluidos || [];
   const cards = [];
 
-  const m2 = (v) => `${v.toFixed(2).replace('.', ',')} m`;
-  const cm = (v) => {
-    const c = Math.round(Math.abs(v) * 100);
-    return c >= 100 ? m2(Math.abs(v)) : `${c} cm`;
-  };
-
   // 1. Capa (sempre)
   const poolCapa = books.filter((b) => b.capa);
   const fonteCapa = poolCapa.length > 0 ? poolCapa : books;
@@ -473,15 +486,15 @@ export function buildCardsData(m, options = {}) {
     html: `
       <section class="s pages paper">
         <i class="ribbon" style="--rb:var(--blue);right:auto;left:44px"></i>
-        <div class="vstrip"><div class="vnum count" data-to="${m.total}">0</div></div>
+        <div class="vstrip"><div class="vnum count" data-to="${Math.max(0, m.total)}">0</div></div>
         <div class="pcol">
           <div><h2 class="d pv">Páginas Viradas</h2><p class="mono">em ${m.ano}</p></div>
-          <div class="st"><b class="pk">${fmt(m.porDia)}</b><span class="mono">páginas por dia, em média</span></div>
-          <div class="st"><b>${m.obras}</b><span class="mono">${m.obras === 1 ? 'obra concluída' : 'obras concluídas'}</span></div>
+          <div class="st"><b class="pk">${fmt(m.porDia)}</b><span class="mono">${plural(m.porDia, 'página', 'páginas')} por dia, em média</span></div>
+          <div class="st"><b>${m.obras}</b><span class="mono">${plural(m.obras, 'obra concluída', 'obras concluídas')}</span></div>
           ${
             mostraLinhaManga
               ? `<div class="st"><b>${m.pctMangaInt}%</b><span class="mono">vieram de mangá</span><i class="mbar" style="background:linear-gradient(90deg,var(--pink) 0 ${m.pctMangaInt}%,var(--blue) ${m.pctMangaInt}%)"></i></div>`
-              : `<div class="st"><b>${fmt(m.mediaPaginas)}</b><span class="mono">páginas por obra, em média</span></div>`
+              : `<div class="st"><b>${fmt(m.mediaPaginas)}</b><span class="mono">${plural(m.mediaPaginas, 'página', 'páginas')} por obra, em média</span></div>`
           }
           <span class="mnote">e se empilhasse? →</span>
         </div>
@@ -490,27 +503,29 @@ export function buildCardsData(m, options = {}) {
   });
 
   // 3. Pilha / Torre (sempre, tom 100% positivo sem "falta/faltou")
-  const refs = selecionarReferenciasPilha(m.alturaM);
-  const refsAbaixo = refs.filter((r) => m.alturaM >= r.altura);
+  const alturaRealM = m.alturaExataM ?? m.alturaM;
+  const refs = selecionarReferenciasPilha(alturaRealM);
+  const refsAbaixo = refs.filter((r) => alturaRealM >= r.altura);
   const maiorSuperada = refsAbaixo[refsAbaixo.length - 1] || null;
+  const diferencaZero = (a, b) => Math.round(Math.abs(a - b) * 1000) === 0;
   const anotacaoPilha = maiorSuperada
-    ? Math.round(Math.abs(m.alturaM - maiorSuperada.altura) * 100) === 0
+    ? diferencaZero(alturaRealM, maiorSuperada.altura)
       ? `da mesma altura que ${maiorSuperada.art}!`
-      : `${cm(m.alturaM - maiorSuperada.altura)} mais alta que ${maiorSuperada.art}!`
-    : `${fmt(m.folhas)} folhas empilhadas!`;
+      : `${formatarDiferencaPilha(alturaRealM - maiorSuperada.altura)} mais alta que ${maiorSuperada.art}!`
+    : `${fmt(m.folhas)} ${plural(m.folhas, 'folha empilhada', 'folhas empilhadas')}!`;
 
   const blocosPilha = [
     ...refs.slice(0, 3).map((r) => {
-      if (m.alturaM >= r.altura) {
-        if (Math.round(Math.abs(m.alturaM - r.altura) * 100) === 0) {
+      if (alturaRealM >= r.altura) {
+        if (diferencaZero(alturaRealM, r.altura)) {
           return ['=', `mesma altura que ${r.art}`];
         }
-        return [`+${cm(m.alturaM - r.altura)}`, `que ${r.prep}`];
+        return [`+${formatarDiferencaPilha(alturaRealM - r.altura)}`, `que ${r.prep}`];
       }
-      const pct = Math.max(1, Math.round((m.alturaM / r.altura) * 100));
+      const pct = m.total === 0 ? 0 : Math.max(1, Math.round((alturaRealM / r.altura) * 100));
       return [`${pct}%`, `da altura de ${r.art}`];
     }),
-    [fmt(m.folhas), 'folhas de papel'],
+    [fmt(m.folhas), plural(m.folhas, 'folha de papel', 'folhas de papel')],
   ];
 
   cards.push({
@@ -519,14 +534,14 @@ export function buildCardsData(m, options = {}) {
       <section class="s torre">
         <i class="ribbon" style="--rb:var(--yel)"></i>
         <p class="small">e se empilhasse?</p>
-        <h2 class="d">Suas ${fmt(m.total)} páginas, uma em cima da outra, dariam</h2>
+        <h2 class="d">Suas ${fmt(m.total)} ${plural(m.total, 'página', 'páginas')}, uma em cima da outra, dariam</h2>
         <div class="tw-hero">
-          <b class="d hero">${m2(m.alturaM)}</b>
+          <b class="d hero">${formatarAlturaPilha(alturaRealM)}</b>
           <span class="hand">${esc(anotacaoPilha)}</span>
         </div>
         <div class="tw-fig">
           <svg viewBox="0 0 400 310" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Comparação de alturas das páginas empilhadas">
-            ${renderTowerSvg(m.alturaM, refs)}
+            ${renderTowerSvg(alturaRealM, refs)}
           </svg>
         </div>
         <div class="tw-list">
@@ -554,8 +569,8 @@ export function buildCardsData(m, options = {}) {
       : 'Um ano mais tranquilo.';
     const diasPorObra = m.obras > 0 ? Math.max(1, Math.round(m.diasDecorridos / m.obras)) : m.diasDecorridos;
     const textoVs = cresceu
-      ? `Em ${anoAnterior} foram ${obrasAnoAnterior} ${obrasAnoAnterior === 1 ? 'obra concluída' : 'obras concluídas'} e ${fmt(paginasAnoAnterior)} páginas. Em ${m.ano}, ${m.obras} obras: ${ratioStr} vezes mais, em média uma a cada ${diasPorObra} dias.`
-      : `Em ${anoAnterior} foram ${obrasAnoAnterior} obras concluídas. Em ${m.ano}, você aproveitou ${m.obras} ${m.obras === 1 ? 'história' : 'histórias'} no seu ritmo, somando ${fmt(m.total)} páginas.`;
+      ? `Em ${anoAnterior} foram ${obrasAnoAnterior} ${plural(obrasAnoAnterior, 'obra concluída', 'obras concluídas')} e ${fmt(paginasAnoAnterior)} ${plural(paginasAnoAnterior, 'página', 'páginas')}. Em ${m.ano}, ${m.obras} ${plural(m.obras, 'obra', 'obras')}: ${ratioStr} vezes mais, em média uma a cada ${diasPorObra} ${plural(diasPorObra, 'dia', 'dias')}.`
+      : `Em ${anoAnterior} foram ${obrasAnoAnterior} ${plural(obrasAnoAnterior, 'obra concluída', 'obras concluídas')}. Em ${m.ano}, você aproveitou ${m.obras} ${plural(m.obras, 'história', 'histórias')} no seu ritmo, somando ${fmt(m.total)} ${plural(m.total, 'página', 'páginas')}.`;
 
     cards.push({
       id: 'vs',
@@ -565,7 +580,7 @@ export function buildCardsData(m, options = {}) {
           <p>${esc(textoVs)}</p>
           <div class="xbig">
             <span class="d">${cresceu ? `${ratioStr}×` : m.obras}</span>
-            <span class="hand xnote">${cresceu ? `mais obras que em ${anoAnterior}` : `obras lidas em ${m.ano}`}</span>
+            <span class="hand xnote">${cresceu ? `mais obras que em ${anoAnterior}` : `${plural(m.obras, 'obra lida', 'obras lidas')} em ${m.ano}`}</span>
           </div>
           <div class="shelf2">
             <div class="sh"><label>${anoAnterior} <b>${obrasAnoAnterior}</b></label><div class="sp">${spinesHtml(oldSpines)}</div></div>
@@ -577,22 +592,18 @@ export function buildCardsData(m, options = {}) {
   }
 
   // 5. Linha do tempo (sempre)
-  const mesesPassados = m.porMes.filter((mes) => !mes.futuro);
-  const todosPassadosPreenchidos =
-    mesesPassados.length > 0 && mesesPassados.every((mes) => mes.livros.length >= 1);
-  const tituloTl = todosPassadosPreenchidos
-    ? 'Nenhum mês ficou em branco.'
-    : `${m.mesesComLeitura} ${m.mesesComLeitura === 1 ? 'mês' : 'meses'} com leitura.`;
+  const tituloTl = `${m.mesesComLeitura} ${plural(m.mesesComLeitura, 'mês', 'meses')} com leitura.`;
+  const mesesAtivos = m.porMes.filter((mes) => mes.livros.length > 0);
 
-  const calHtml = m.porMes
+  const calHtml = mesesAtivos
     .map(
       (mes, i) =>
-        `<div class="mo${mes.livros.length ? '' : ' empty'}"><small>${mes.nome}</small><div class="st">${mes.livros
+        `<div class="mo"><small>${mes.nome}</small><div class="st">${mes.livros
           .slice(0, 3)
           .map((b, j) =>
             renderCover(
               b,
-              `top:${j * 22}%;left:${j * 22}%;transform:rotate(${j ? 6 : -4}deg);animation-delay:${i * 60 + j * 90}ms`
+              `top:${j * 18}%;left:${j * 18}%;transform:rotate(${j ? 6 : -4}deg);animation-delay:${i * 60 + j * 90}ms`
             )
           )
           .join('')}</div></div>`
@@ -602,10 +613,11 @@ export function buildCardsData(m, options = {}) {
   cards.push({
     id: 'tl',
     html: `
-      <section class="s tl">
+      <section class="s tl paper light-ui">
+        <i class="ribbon" style="--rb:var(--pink)"></i>
         <h2 class="d">${esc(tituloTl)}</h2>
         <p>${esc(montarTextoLinhaDoTempo(m))}</p>
-        <div class="cal">${calHtml}</div>
+        <div class="cal" data-months="${mesesAtivos.length}">${calHtml}</div>
       </section>
     `,
   });
@@ -613,7 +625,7 @@ export function buildCardsData(m, options = {}) {
   // 6. Autor do ano (só se >= 2 obras)
   if (m.autorDoAno && m.autorDoAno.obras >= 2) {
     const a = m.autorDoAno;
-    const pctAutor = m.total > 0 ? Math.round((a.paginas / m.total) * 100) : 0;
+    const pctAutor = a.pctPaginas ?? (m.total > 0 ? Math.round((a.paginas / m.total) * 100) : 0);
     const fanBooks = a.livros.slice(0, 7);
     const fanHtml = fanBooks
       .map((b, i) => {
@@ -629,18 +641,18 @@ export function buildCardsData(m, options = {}) {
       .map((b) => {
         const d = parseDate(b.data);
         const dtLabel = d ? `${d.getDate()} ${MESES[d.getMonth()]}` : '';
-        return `<div><time>${dtLabel}</time><b>${esc(b.titulo)}</b><span>${b.nota > 0 ? '★'.repeat(b.nota) : ''}</span></div>`;
+        return `<div><time>${dtLabel}</time><b>${esc(b.titulo)}</b><span>${renderStars(b.nota)}</span></div>`;
       })
       .join('');
 
     cards.push({
       id: 'author',
       html: `
-        <section class="s author">
+        <section class="s author paper light-ui">
           <i class="ribbon" style="--rb:var(--yel)"></i>
           <p class="small">Autor do ano</p>
           <h2 class="d" style="font-size:clamp(32px,9.6vw,44px)">${esc(a.nome)}</h2>
-          <p>${a.obras} obras e ${fmt(a.paginas)} páginas${pctAutor > 0 ? `: ${pctAutor}% das páginas lidas no ano` : ''}.</p>
+          <p>${a.obras} ${plural(a.obras, 'obra', 'obras')} e ${fmt(a.paginas)} ${plural(a.paginas, 'página', 'páginas')}${pctAutor > 0 ? `: ${pctAutor}% das páginas lidas no ano` : ''}.</p>
           <div class="fan">${fanHtml}</div>
           <div class="saga">${sagaHtml}</div>
         </section>
@@ -670,6 +682,10 @@ export function buildCardsData(m, options = {}) {
       .join('');
 
     const pctGen = Math.round(g.fracao * 100);
+    const resumoGenero =
+      m.obras === 1
+        ? `${g.obras} ${plural(g.obras, 'obra', 'obras')} (${pctGen}% do ano) e ${fmt(g.paginas)} ${plural(g.paginas, 'página', 'páginas')} nesse universo.`
+        : `${g.obras} das ${m.obras} obras (${pctGen}% do ano) e ${fmt(g.paginas)} ${plural(g.paginas, 'página', 'páginas')} nesse universo.`;
     cards.push({
       id: 'genre',
       html: `
@@ -677,7 +693,7 @@ export function buildCardsData(m, options = {}) {
           <i class="ribbon" style="--rb:var(--blue)"></i>
           <p class="small">Gênero do ano</p>
           <h2 class="d hero">${esc(g.nome)}</h2>
-          <p>${g.obras} das ${m.obras} ${m.obras === 1 ? 'obra' : 'obras'} (${pctGen}% do ano) e ${fmt(g.paginas)} páginas nesse universo.</p>
+          <p>${resumoGenero}</p>
           <div class="gfan">${gfanHtml}</div>
           <div class="gl">${glHtml}</div>
         </section>
@@ -701,7 +717,7 @@ export function buildCardsData(m, options = {}) {
         )
         .join('') +
       (m.livros > 0
-        ? `<div><div class="bkStack">${m.listaLivros.slice(0, 16).map((b) => renderCover(b)).join('')}</div><div class="bar bk" style="height:${Math.max(8, Math.round((m.paginasLivros / maxSeriesPages) * 200))}px"></div><b>${fmt(m.paginasLivros)}</b><small>${m.livros} ${m.livros === 1 ? 'livro' : 'livros juntos'}</small></div>`
+        ? `<div><div class="bkStack">${m.listaLivros.slice(0, 16).map((b) => renderCover(b)).join('')}</div><div class="bar bk" style="height:${Math.max(8, Math.round((m.paginasLivros / maxSeriesPages) * 200))}px"></div><b>${fmt(m.paginasLivros)}</b><small>${m.livros} ${plural(m.livros, 'livro', 'livros juntos')}</small></div>`
         : '');
 
     cards.push({
@@ -709,7 +725,7 @@ export function buildCardsData(m, options = {}) {
       html: `
         <section class="s manga">
           <h2 class="d">Os mangás carregaram o placar.</h2>
-          <p>${m.mangas} ${m.mangas === 1 ? 'série' : 'séries'}, ${fmt(m.paginasMangas)} páginas: ${m.pctMangaInt}% de tudo que você leu.</p>
+          <p>${m.mangas} ${plural(m.mangas, 'série', 'séries')}, ${fmt(m.paginasMangas)} ${plural(m.paginasMangas, 'página', 'páginas')}: ${m.pctMangaInt}% de tudo que você leu.</p>
           <div class="mg">${mangaBarsHtml}</div>
         </section>
       `,
@@ -721,7 +737,7 @@ export function buildCardsData(m, options = {}) {
     const rankHtml = m.top5
       .map(
         (b, i) =>
-          `<div class="rise" style="transition-delay:${i * 90}ms"><span class="n">${i + 1}</span>${renderCover(b)}<span><b>${esc(b.titulo)}</b><small>${esc(b.autor)}${b.paginas ? ` · ${fmt(b.paginas)} p.` : ''}</small></span><span>${'★'.repeat(b.nota)}</span></div>`
+          `<div class="rise" style="transition-delay:${i * 90}ms"><span class="n">${i + 1}</span>${renderCover(b)}<span><b>${esc(b.titulo)}</b><small>${esc(b.autor)}${b.paginas ? ` · ${fmt(b.paginas)} p.` : ''}</small></span><span>${renderStars(b.nota)}</span></div>`
       )
       .join('');
 
@@ -749,14 +765,19 @@ export function buildCardsData(m, options = {}) {
       )
       .join('');
 
+    const textoTrechos =
+      m.livrosComTrechos === 1
+        ? `${plural(m.trechos, 'trecho marcado', 'trechos marcados')}, todos em ${esc(lider.titulo)}.`
+        : `${plural(m.trechos, 'trecho que você marcou', 'trechos que você marcou')} nas páginas dos livros, em ${m.livrosComTrechos} ${plural(m.livrosComTrechos, 'obra', 'obras diferentes')}. ${esc(lider.titulo)} lidera com ${lider.trechos}.`;
+
     cards.push({
       id: 'marks',
       html: `
         <section class="s marks paper">
           <i class="ribbon" style="--rb:var(--yel)"></i>
           <p class="small">Trechos marcados</p>
-          <div class="d num count" data-to="${m.trechos}">0</div>
-          <p>trechos que você marcou nas páginas dos livros, em ${m.livrosComTrechos} ${m.livrosComTrechos === 1 ? 'obra' : 'obras diferentes'}. ${esc(lider.titulo)} lidera com ${lider.trechos}.</p>
+          <div class="d num count" data-to="${Math.max(0, m.trechos)}">0</div>
+          <p>${textoTrechos}</p>
           <div class="ql">${quotesListHtml}</div>
         </section>
       `,
@@ -782,7 +803,7 @@ export function buildCardsData(m, options = {}) {
             </div>
             <span class="hand pnote">guardada em ${m.ano}</span>
           </div>
-          <p>${livroFrase ? `Do livro ${esc(livroFrase)}, para levar com você.` : 'Uma frase que resumiu a sua leitura do ano.'}</p>
+          <p>Uma frase que marcou a sua leitura do ano, para levar com você.</p>
         </section>
       `,
     });
@@ -801,9 +822,9 @@ export function buildCardsData(m, options = {}) {
     const tituloOuro =
       favs.length === 2
         ? totalNotas5NoAno === 2
-          ? `As duas únicas notas 5 vieram em ${dias} dias.`
-          : `Duas notas 5 em ${dias} dias.`
-        : `${favs.length} notas 5 em ${dias} dias.`;
+          ? `As duas únicas notas 5 vieram em ${dias} ${plural(dias, 'dia', 'dias')}.`
+          : `Duas notas 5 em ${dias} ${plural(dias, 'dia', 'dias')}.`
+        : `${favs.length} notas 5 em ${dias} ${plural(dias, 'dia', 'dias')}.`;
 
     const pairBooks = favs.slice(0, 2);
     cards.push({
@@ -812,12 +833,12 @@ export function buildCardsData(m, options = {}) {
         <section class="s oct">
           <p class="small">${esc(subtituloOuro)}</p>
           <h2 class="d">${esc(tituloOuro)}</h2>
-          <p>${favs.length} leituras inesquecíveis concentradas ${esc(periodoTexto)}, todas com nota máxima.</p>
+          <p>${favs.length} ${plural(favs.length, 'leitura inesquecível concentrada', 'leituras inesquecíveis concentradas')} ${esc(periodoTexto)}, todas com nota máxima.</p>
           <div class="pair">
             ${pairBooks
               .map(
                 (b) =>
-                  `<figure>${renderCover(b)}<figcaption><span class="stars">★★★★★</span>${esc(b.titulo)}<br>${esc(formatDateLong(b.data))}</figcaption></figure>`
+                  `<figure>${renderCover(b)}<figcaption><span class="stars">${renderStars(5)}</span>${esc(b.titulo)}<br>${esc(formatDateLong(b.data))}</figcaption></figure>`
               )
               .join('')}
           </div>
@@ -857,7 +878,7 @@ export function buildCardsData(m, options = {}) {
   cards.push({
     id: 'type',
     html: `
-      <section class="s type${tema.isLight ? ' light-ui' : ''}" style="${typeStyle}">
+      <section class="s type paper light-ui" style="${typeStyle}">
         <div class="type-tex" aria-hidden="true"></div>
         <p class="small">Seu perfil de leitor</p>
         <h2 class="d">${esc(p.nome)}</h2>
@@ -869,7 +890,14 @@ export function buildCardsData(m, options = {}) {
             <small>${esc(p.selo)}</small>
           </div>
         </div>
-        ${p.traco ? `<div class="trait-pill" title="${esc(p.traco.texto || '')}">+ traço: ${esc(p.traco.nome)}</div>` : ''}
+        ${
+          p.traco
+            ? `<div class="trait-box">
+                <div class="trait-pill">+ traço: ${esc(p.traco.nome)}</div>
+                ${p.traco.texto ? `<p class="trait-desc">${esc(p.traco.texto)}</p>` : ''}
+              </div>`
+            : ''
+        }
       </section>
     `,
   });
@@ -901,20 +929,20 @@ export function buildCardsData(m, options = {}) {
     : { valor: '—', rotulo: 'destaque' };
   const sextoBloco =
     m.trechos > 0
-      ? { valor: `${m.trechos} trechos`, rotulo: 'marcados' }
+      ? { valor: `${m.trechos} ${plural(m.trechos, 'trecho', 'trechos')}`, rotulo: plural(m.trechos, 'marcado', 'marcados') }
       : { valor: `${fmt(m.porDia)} pág./dia`, rotulo: 'em média' };
 
   cards.push({
     id: 'end',
     html: `
-      <section class="s end">
+      <section class="s end paper light-ui">
         <i class="ribbon" style="--rb:var(--pink)"></i>
         <h2 class="d">E a história continua.</h2>
         <div class="card">
           <h3>Páginas Viradas ${m.ano}</h3>
           <div class="strip">${books.slice(0, 18).map((b) => renderCover(b)).join('')}</div>
-          <div><b>${fmt(m.total)}</b><small>páginas</small></div>
-          <div><b>${m.obras} ${m.obras === 1 ? 'obra' : 'obras'}</b><small>${m.obras === 1 ? 'concluída' : 'concluídas'}</small></div>
+          <div><b>${fmt(m.total)}</b><small>${plural(m.total, 'página', 'páginas')}</small></div>
+          <div><b>${m.obras} ${plural(m.obras, 'obra', 'obras')}</b><small>${plural(m.obras, 'concluída', 'concluídas')}</small></div>
           <div><b>${esc(autorResumo)}</b><small>autor do ano</small></div>
           <div><b>${esc(generoResumo)}</b><small>gênero do ano</small></div>
           <div><b>${esc(destaqueNota.valor)}</b><small>${destaqueNota.rotulo}</small></div>

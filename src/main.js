@@ -5,12 +5,15 @@ import './styles/app.css';
 import './styles/cards.css';
 
 import { criarLivroVazio, filtrarPorAno, parseGoodreadsCsv } from './core/csvParser.js';
-import { buscarMetadadosLivro } from './core/covers.js';
+import { buscarMetadadosLivro, testarImagem } from './core/covers.js';
+import { EXEMPLO_STORIES } from './data/exemploStories.js';
 import { calcularMetricas } from './core/metrics.js';
 import { calcularPerfil } from './core/profiles.js';
 import {
   buscarRecomendacaoReservaOpenLibrary,
   calcularRecomendacoes,
+  capaRecomendacaoAmazon,
+  capaRecomendacaoOpenLibrary,
 } from './core/recommendations.js';
 import {
   carregarRascunho,
@@ -147,21 +150,15 @@ function renderCurrentView() {
         clearTimeout(draftSaveTimer);
         limparRascunho();
       },
-      onLoadExample: async (anoEscolhido) => {
-        const resp = await fetch('/dados/exemplo-cris-goodreads.csv');
-        if (!resp.ok) {
-          throw new Error(`HTTP ${resp.status}`);
-        }
-        const csvText = await resp.text();
-        const parsed = parseGoodreadsCsv(csvText, anoEscolhido);
+      onLoadExample: async () => {
         state.ehExemplo = true;
-        state.ano = parsed.ano;
-        state.registrosCsv = parsed.registros;
-        state.anosDisponiveis = parsed.anosDisponiveis;
-        state.livros = parsed.livrosDoAno;
-        state.livrosAnoAnterior = parsed.livrosAnoAnterior;
-        state.fraseDoAno = { texto: '', livro: '', autor: '' };
-        state.view = 'review';
+        state.ano = EXEMPLO_STORIES.ano;
+        state.registrosCsv = null;
+        state.anosDisponiveis = [];
+        state.livros = EXEMPLO_STORIES.livros.map((l) => ({ ...l }));
+        state.livrosAnoAnterior = EXEMPLO_STORIES.livrosAnoAnterior.map((l) => ({ ...l }));
+        state.fraseDoAno = { ...EXEMPLO_STORIES.fraseDoAno };
+        state.view = 'stories';
         renderCurrentView();
       },
     });
@@ -224,47 +221,99 @@ function renderCurrentView() {
   });
 
   app.innerHTML = `
-    <div class="stories-topbar">
-      <button type="button" id="btn-back-review" class="back-review-btn">← Revisão</button>
-      <div class="stories-actions">
-        <button type="button" id="btn-download-one" class="story-action-btn primary">Baixar este card</button>
-        <button type="button" id="btn-download-zip" class="story-action-btn">Baixar todos (ZIP)</button>
-        <button type="button" id="btn-share-ig" class="story-action-btn ig">Instagram</button>
-      </div>
+    <div class="stories-shell">
+      <div id="stories-root"></div>
+      <aside class="stories-controls" aria-label="Ações dos stories">
+        ${
+          state.ehExemplo
+            ? `<button type="button" id="btn-make-mine" class="back-review-btn">Fazer o meu</button>`
+            : `<button type="button" id="btn-back-review" class="back-review-btn">← Revisão</button>`
+        }
+        <div class="stories-actions">
+          <button type="button" id="btn-download-one" class="story-action-btn primary">Baixar este card</button>
+          <button type="button" id="btn-download-zip" class="story-action-btn">Baixar todos (ZIP)</button>
+          <button type="button" id="btn-share-ig" class="story-action-btn ig">Instagram</button>
+        </div>
+      </aside>
     </div>
-    <div id="stories-root"></div>
     <div id="export-toast" class="export-toast" hidden></div>
   `;
+
+  const storiesShell = app.querySelector('.stories-shell');
+  const storiesControls = app.querySelector('.stories-controls');
+  const syncActionsHeight = () => {
+    if (storiesShell && storiesControls) {
+      storiesShell.style.setProperty('--actions-h', `${storiesControls.offsetHeight}px`);
+    }
+  };
+  let controlsResizeObserver = null;
+  if (typeof ResizeObserver !== 'undefined' && storiesControls) {
+    controlsResizeObserver = new ResizeObserver(syncActionsHeight);
+    controlsResizeObserver.observe(storiesControls);
+  }
+  syncActionsHeight();
 
   const storiesRoot = app.querySelector('#stories-root');
   state.viewer = mountStoryViewer(storiesRoot, cardsHtml);
 
   const storiesAbort = new AbortController();
 
-  const atualizarCapaRecomendacao = (item) => {
+  const atualizarCapaRecomendacao = async (item) => {
     if (!item?.titulo) return;
-    buscarMetadadosLivro({
-      titulo: item.titulo,
-      autor: item.autor,
-      isbn: item.isbn10 || item.asin,
-    }).then((meta) => {
-      if (!meta?.capa || state.view !== 'stories' || storiesAbort.signal.aborted) return;
+    const aplicarCapa = (url, { noExport = false } = {}) => {
+      if (!url || state.view !== 'stories' || storiesAbort.signal.aborted) return;
       const wrap = storiesRoot.querySelector('[data-card-id="rec"] .rec-cover-wrap');
       if (!wrap) return;
       const existing = wrap.querySelector('.rec-cover-img');
-      if (existing && existing.complete && existing.naturalWidth > 20 && existing.src === meta.capa) {
+      if (existing && existing.complete && existing.naturalWidth > 20 && existing.src === url) {
+        if (noExport) existing.dataset.noExport = 'true';
         return;
       }
       if (existing) {
-        existing.src = meta.capa;
+        if (noExport) {
+          existing.dataset.noExport = 'true';
+        } else {
+          delete existing.dataset.noExport;
+        }
+        existing.src = url;
       } else {
         const img = document.createElement('img');
         img.className = 'cv rec-cover-img';
-        img.src = meta.capa;
+        if (noExport) img.dataset.noExport = 'true';
+        img.dataset.fallbackAmazon = item.capaFallbackAmazon || '';
+        img.dataset.isbn10 = item.isbn10 || '';
+        img.src = url;
         img.alt = item.titulo;
         wrap.appendChild(img);
       }
+    };
+
+    const meta = await buscarMetadadosLivro({
+      titulo: item.titulo,
+      autor: item.autor,
+      isbn: item.isbn10 || item.asin,
     });
+    if (state.view !== 'stories' || storiesAbort.signal.aborted) return;
+
+    if (meta?.capa && (await testarImagem(meta.capa))) {
+      aplicarCapa(meta.capa);
+      return;
+    }
+
+    const olUrl = capaRecomendacaoOpenLibrary(item);
+    if (olUrl && (await testarImagem(olUrl))) {
+      aplicarCapa(olUrl);
+      return;
+    }
+
+    const amazonUrl = item.capaFallbackAmazon || capaRecomendacaoAmazon(item);
+    if (amazonUrl && (await testarImagem(amazonUrl))) {
+      aplicarCapa(amazonUrl, { noExport: true });
+      return;
+    }
+
+    // Se nenhuma capa válida (> 20px, sem pixel 1x1) existir, garante o placeholder
+    storiesRoot.querySelector('[data-card-id="rec"] .rec-cover-img')?.remove();
   };
 
   if (recomendacoes.destaque) {
@@ -289,6 +338,7 @@ function renderCurrentView() {
   }
 
   const btnBackReview = app.querySelector('#btn-back-review');
+  const btnMakeMine = app.querySelector('#btn-make-mine');
   const btnOne = app.querySelector('#btn-download-one');
   const btnZip = app.querySelector('#btn-download-zip');
   const btnIg = app.querySelector('#btn-share-ig');
@@ -313,6 +363,8 @@ function renderCurrentView() {
 
   state.cleanupStories = () => {
     storiesAbort.abort();
+    controlsResizeObserver?.disconnect();
+    controlsResizeObserver = null;
     clearTimeout(toastTimer);
     toastTimer = null;
     pendingShare = null;
@@ -331,6 +383,7 @@ function renderCurrentView() {
 
   const setExportBusy = (busy) => {
     if (btnBackReview) btnBackReview.disabled = busy;
+    if (btnMakeMine) btnMakeMine.disabled = busy;
     btnOne.disabled = busy;
     btnZip.disabled = busy;
     btnIg.disabled = busy;
@@ -338,6 +391,15 @@ function renderCurrentView() {
 
   btnBackReview?.addEventListener('click', () => {
     state.view = 'review';
+    renderCurrentView();
+  });
+
+  btnMakeMine?.addEventListener('click', () => {
+    state.ehExemplo = false;
+    state.livros = [];
+    state.livrosAnoAnterior = [];
+    state.fraseDoAno = { texto: '', livro: '', autor: '' };
+    state.view = 'home';
     renderCurrentView();
   });
 

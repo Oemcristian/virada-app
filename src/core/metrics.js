@@ -124,13 +124,48 @@ function calcularMesDeOuro(concluidos) {
   };
 }
 
+export function chaveLivro(livro) {
+  const titulo = normalizarTexto(livro?.titulo);
+  if (!titulo) return '';
+  const autor = normalizarTexto(livro?.autor);
+  return `${titulo}|${autor}`;
+}
+
+export function deduplicarLivros(livros = []) {
+  const vistos = new Set();
+  const resultado = [];
+  for (const livro of livros || []) {
+    if (!livro || String(livro.titulo || '').trim().length === 0) continue;
+    const chave = chaveLivro(livro);
+    if (!chave || vistos.has(chave)) continue;
+    vistos.add(chave);
+    resultado.push(livro);
+  }
+  return resultado;
+}
+
+export function encontrarIndicesDuplicados(livros = []) {
+  const vistos = new Set();
+  const duplicados = new Set();
+  (livros || []).forEach((livro, idx) => {
+    const chave = chaveLivro(livro);
+    if (!chave) return;
+    if (vistos.has(chave)) {
+      duplicados.add(idx);
+    } else {
+      vistos.add(chave);
+    }
+  });
+  return duplicados;
+}
+
 export function calcularMetricas({
   livros = [],
   livrosAnoAnterior = [],
   ano = new Date().getFullYear(),
   dataReferencia = new Date(),
 }) {
-  const todosDoAno = livros;
+  const todosDoAno = deduplicarLivros(livros);
   const concluidos = todosDoAno.filter((l) => l.status === 'Concluído');
   const abandonados = todosDoAno.filter((l) => l.status === 'Abandonado');
 
@@ -140,6 +175,8 @@ export function calcularMetricas({
   const diasDecorridos = calcularDiasDecorridos(Number(ano), dataReferencia);
   const porDia = Math.round(total / diasDecorridos);
   const obras = concluidos.length;
+  const concluidosComPaginas = concluidos.filter((l) => pag(l) > 0);
+  const obrasComPaginas = concluidosComPaginas.length;
 
   const listaLivros = concluidos.filter((l) => l.tipo === 'Livro');
   const listaMangas = concluidos.filter((l) => l.tipo === 'Mangá');
@@ -153,7 +190,9 @@ export function calcularMetricas({
   const pctMangaInt = Math.round(pctManga * 100);
 
   const folhas = Math.round(total / 2);
-  const alturaM = Number((folhas * 0.0001).toFixed(2));
+  const alturaExataM = folhas * 0.0001;
+  const alturaM = Number(alturaExataM.toFixed(2));
+  const alturaCm = Number((folhas * 0.01).toFixed(1));
 
   // Autor do ano & maior série (proxy: obras do mesmo autor)
   const autoresMap = new Map();
@@ -169,9 +208,12 @@ export function calcularMetricas({
     entry.paginas += pag(livro);
     entry.livros.push(livro);
   }
-  const autoresOrdenados = [...autoresMap.values()].sort(
-    (a, b) => b.obras - a.obras || b.paginas - a.paginas
-  );
+  const autoresOrdenados = [...autoresMap.values()]
+    .map((entry) => ({
+      ...entry,
+      pctPaginas: total > 0 ? Math.round((entry.paginas / total) * 100) : 0,
+    }))
+    .sort((a, b) => b.obras - a.obras || b.paginas - a.paginas);
   const autorDoAno = autoresOrdenados[0] || null;
   const maiorSerie = autorDoAno ? autorDoAno.obras : 0;
   const maiorSerieAutor = autorDoAno ? autorDoAno.nome : '';
@@ -238,7 +280,9 @@ export function calcularMetricas({
   const livrosComTrechos = trechosPorLivro.length;
 
   // Comparação com ano anterior (concluídos)
-  const concluidosAnterior = (livrosAnoAnterior || []).filter((l) => l.status === 'Concluído');
+  const concluidosAnterior = deduplicarLivros(livrosAnoAnterior || []).filter(
+    (l) => l.status === 'Concluído'
+  );
   const obrasAnoAnterior = concluidosAnterior.length;
   const paginasAnoAnterior = concluidosAnterior.reduce((sum, l) => sum + pag(l), 0);
   const vsAnoAnterior =
@@ -252,10 +296,9 @@ export function calcularMetricas({
         }
       : null;
 
-  // Médias e clássicos
-  const mediaPaginas = obras > 0 ? Math.round(total / obras) : 0;
-  const mediaPaginasLivros =
-    listaLivros.length > 0 ? Math.round(paginasLivros / listaLivros.length) : 0;
+  // Médias e clássicos (soma das páginas ÷ número de livros que TÊM páginas)
+  const mediaPaginas = obrasComPaginas > 0 ? Math.round(total / obrasComPaginas) : 0;
+  const mediaPaginasLivros = mediaPaginas;
   const classicosCount = concluidos.filter(
     (l) => Number.isFinite(Number(l.anoPublicacao)) && Number(l.anoPublicacao) > 0 && Number(l.anoPublicacao) < 1950
   ).length;
@@ -269,6 +312,7 @@ export function calcularMetricas({
     total,
     porDia,
     obras,
+    obrasComPaginas,
     livros: listaLivros.length,
     mangas: listaMangas.length,
     hqs: listaHqs.length,
@@ -282,6 +326,8 @@ export function calcularMetricas({
     pctMangaInt,
     folhas,
     alturaM,
+    alturaExataM,
+    alturaCm,
     autorDoAno,
     generoDoAno,
     generos,

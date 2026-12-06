@@ -1,4 +1,5 @@
 import { contarLivrosRascunho } from '../core/storage.js';
+import { plural } from '../core/format.js';
 
 export function mountHomeView(
   container,
@@ -10,59 +11,92 @@ export function mountHomeView(
   container.innerHTML = `
     <div class="app-shell">
       <main class="home-wrap">
-        <section class="home-card">
-          <span class="home-kicker">Retrospectiva literária</span>
-          <h1 class="home-title">Páginas<br>Viradas</h1>
-          <div class="home-sub">
-            <span>livros lidos em</span>
-            <span class="year-pill">2026</span>
+        <div class="home-layout">
+          <div class="home-main-col">
+            <section class="home-card">
+              <span class="home-kicker">Retrospectiva literária</span>
+              <h1 class="home-title">Páginas<br>Viradas</h1>
+              <div class="home-sub">
+                <span>suas leituras de</span>
+                <span class="year-pill">2026</span>
+              </div>
+              <p class="home-desc">
+                Transforme suas leituras do ano em cards animados no formato stories, prontos para baixar em PNG e postar.
+              </p>
+            </section>
+
+            <div id="home-status" class="status-banner" hidden></div>
+
+            ${
+              rascunho && qtdRascunho > 0
+                ? `
+              <section id="home-draft-banner" class="draft-banner">
+                <div class="draft-info">
+                  <strong>Rascunho salvo no navegador</strong>
+                  <span>${qtdRascunho} ${plural(qtdRascunho, 'obra', 'obras')} de ${rascunho.ano}</span>
+                </div>
+                <div class="draft-actions">
+                  <button type="button" id="btn-resume-draft" class="btn btn-primary btn-sm">
+                    Continuar (${qtdRascunho} ${plural(qtdRascunho, 'obra', 'obras')})
+                  </button>
+                  <button type="button" id="btn-clear-draft" class="draft-clear-btn">
+                    Descartar
+                  </button>
+                </div>
+              </section>
+            `
+                : ''
+            }
+
+            <section class="home-actions">
+              <button type="button" id="btn-manual" class="btn btn-primary">
+                Começar
+              </button>
+
+              <div class="home-actions-secondary">
+                <button type="button" id="btn-example" class="btn btn-outline">
+                  Ver exemplo
+                </button>
+                <button type="button" id="btn-import-csv" class="btn btn-outline">
+                  Importar CSV
+                </button>
+              </div>
+              <input id="csv-file-input" type="file" accept=".csv,text/csv" aria-label="Importar arquivo CSV do Goodreads" hidden>
+            </section>
+
+            <aside class="home-tip">
+              <strong>Como exportar do Goodreads:</strong> acesse <em>My Books → Import and export → Export Library</em> e envie o arquivo <code>.csv</code> aqui.
+            </aside>
           </div>
-          <p class="home-desc">
-            Transforme suas leituras do ano em uma retrospectiva animada no formato stories, pronta para salvar e postar. Tudo roda só no seu navegador.
-          </p>
-        </section>
 
-        <div id="home-status" class="status-banner" hidden></div>
-
-        ${
-          rascunho && qtdRascunho > 0
-            ? `
-          <section id="home-draft-banner" class="draft-banner">
-            <div class="draft-info">
-              <strong>Rascunho salvo no navegador</strong>
-              <span>${qtdRascunho} ${qtdRascunho === 1 ? 'livro' : 'livros'} de ${rascunho.ano}</span>
+          <aside class="home-mockup" aria-label="Prévia de um card do Páginas Viradas">
+            <div class="mockup-phone">
+              <div class="mockup-bars" aria-hidden="true"><i></i><i></i><i class="on"></i><i></i><i></i></div>
+              <div class="mockup-card">
+                <div class="mockup-ribbon" aria-hidden="true"></div>
+                <div class="mockup-vstrip"><span class="mockup-vnum">5.934</span></div>
+                <div class="mockup-pcol">
+                  <div>
+                    <div class="mockup-title">Páginas<br>Viradas</div>
+                    <div class="mockup-mono">em 2026</div>
+                  </div>
+                  <div class="mockup-stat">
+                    <b class="pk">18</b>
+                    <span>páginas por dia</span>
+                  </div>
+                  <div class="mockup-stat">
+                    <b>12</b>
+                    <span>obras concluídas</span>
+                  </div>
+                  <div class="mockup-stat">
+                    <b>495</b>
+                    <span>páginas por obra</span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="draft-actions">
-              <button type="button" id="btn-resume-draft" class="btn btn-primary btn-sm">
-                Continuar rascunho (${qtdRascunho} ${qtdRascunho === 1 ? 'livro' : 'livros'} de ${rascunho.ano})
-              </button>
-              <button type="button" id="btn-clear-draft" class="draft-clear-btn">
-                Descartar
-              </button>
-            </div>
-          </section>
-        `
-            : ''
-        }
-
-        <section class="home-actions">
-          <button type="button" id="btn-import-csv" class="btn btn-primary">
-            Importar do Goodreads (CSV)
-          </button>
-          <input id="csv-file-input" type="file" accept=".csv,text/csv" hidden>
-
-          <button type="button" id="btn-manual" class="btn btn-secondary">
-            Preencher na mão
-          </button>
-
-          <button type="button" id="btn-example" class="btn btn-accent">
-            Ver exemplo
-          </button>
-        </section>
-
-        <aside class="home-tip">
-          <strong>Como exportar do Goodreads:</strong> acesse <em>My Books → Import and export → Export Library</em> e envie o arquivo <code>.csv</code> aqui.
-        </aside>
+          </aside>
+        </div>
       </main>
     </div>
   `;

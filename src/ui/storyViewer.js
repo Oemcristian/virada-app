@@ -1,4 +1,13 @@
-const fmt = (n) => Number(n).toLocaleString('pt-BR');
+import { fmt } from '../core/format.js';
+
+export function calcularValorContador(to, elapsedMs, durMs = 1200) {
+  const target = Math.max(0, Number(to) || 0);
+  const dur = Math.max(1, Math.min(1200, Number(durMs) || 1200));
+  const elapsed = Math.max(0, Number(elapsedMs) || 0);
+  const k = Math.min(1, elapsed / dur);
+  const eased = 1 - (1 - k) ** 3;
+  return Math.max(0, Math.min(target, Math.round(target * eased)));
+}
 
 export function mountStoryViewer(container, cardsHtml) {
   container.innerHTML = `
@@ -31,21 +40,26 @@ export function mountStoryViewer(container, cardsHtml) {
   const countUp = (el) => {
     if (animatedCounts.has(el)) return;
     animatedCounts.add(el);
-    const to = Number(el.dataset.to || 0);
+    const to = Math.max(0, Number(el.dataset.to) || 0);
     if (reduceMotion) {
       el.textContent = fmt(to);
       return;
     }
-    const t0 = performance.now();
-    const dur = 1500;
+    let t0 = null;
+    const dur = 1200;
     const step = (t) => {
-      const k = Math.min(1, (t - t0) / dur);
-      el.textContent = fmt(Math.round(to * (1 - (1 - k) ** 3)));
-      if (k < 1) {
+      if (t0 === null) t0 = t;
+      const elapsed = Math.max(0, t - t0);
+      const val = calcularValorContador(to, elapsed, dur);
+      el.textContent = fmt(val);
+      if (elapsed < dur) {
         const id = requestAnimationFrame(step);
         rafIds.add(id);
+      } else {
+        el.textContent = fmt(to);
       }
     };
+    el.textContent = fmt(0);
     const id = requestAnimationFrame(step);
     rafIds.add(id);
   };
@@ -90,13 +104,43 @@ export function mountStoryViewer(container, cardsHtml) {
     go(cur + 1);
   });
 
+  const tratarFalhaCapaRec = (img) => {
+    if (!img || !img.isConnected) return;
+    const amazonUrl = img.dataset.fallbackAmazon || '';
+    if (img.dataset.triedAmazon !== 'true' && amazonUrl) {
+      img.dataset.triedAmazon = 'true';
+      img.dataset.noExport = 'true';
+      img.src = amazonUrl;
+      return;
+    }
+    img.remove();
+  };
+
+  deck.addEventListener(
+    'load',
+    (e) => {
+      const img = e.target;
+      if (!img || img.tagName !== 'IMG') return;
+      if (img.classList.contains('rec-cover-img') && (img.naturalWidth <= 1 || img.naturalHeight <= 1)) {
+        tratarFalhaCapaRec(img);
+      }
+    },
+    true
+  );
+
+  deck.querySelectorAll('.rec-cover-img').forEach((img) => {
+    if (img.complete && (img.naturalWidth <= 1 || img.naturalHeight <= 1)) {
+      tratarFalhaCapaRec(img);
+    }
+  });
+
   deck.addEventListener(
     'error',
     (e) => {
       const img = e.target;
       if (!img || img.tagName !== 'IMG') return;
       if (img.classList.contains('rec-cover-img')) {
-        img.remove();
+        tratarFalhaCapaRec(img);
         return;
       }
       if (img.classList.contains('cv')) {

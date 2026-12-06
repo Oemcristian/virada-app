@@ -1,7 +1,6 @@
 import perfisData from '../data/perfis.json' with { type: 'json' };
 import { PERFIL_TEMAS } from '../data/perfilTemas.js';
-
-const fmt = (n) => Number(n).toLocaleString('pt-BR');
+import { fmt, plural } from './format.js';
 
 function compararOperador(valorAtual, op, alvo) {
   if (valorAtual === null || valorAtual === undefined || Number.isNaN(valorAtual)) {
@@ -52,7 +51,10 @@ function avaliarRegra(regra, metricas) {
   }
 
   if (regra.metrica) {
-    if (regra.metrica === 'mediaPaginasLivros' && metricas.livros === 0) {
+    if (
+      (regra.metrica === 'mediaPaginasLivros' || regra.metrica === 'mediaPaginas') &&
+      !(metricas.obrasComPaginas > 0)
+    ) {
       return { ok: false, n: 0, pct: 0, livros: [] };
     }
     if (regra.metrica === 'pctMaiorGenero' && (!metricas.generos || metricas.generos.length < 2)) {
@@ -81,7 +83,11 @@ function avaliarRegra(regra, metricas) {
 }
 
 function preencherLacunas(template, vars) {
-  return String(template || '').replace(/\{(\w+)\}/g, (_, key) =>
+  const comPlural = String(template || '').replace(
+    /\{p:(\w+):([^|}]+)\|([^}]+)\}/g,
+    (_, key, sing, plur) => plural(vars[key], sing, plur)
+  );
+  return comPlural.replace(/\{(\w+)\}/g, (_, key) =>
     vars[key] !== undefined && vars[key] !== null ? String(vars[key]) : ''
   );
 }
@@ -122,6 +128,7 @@ export function calcularPerfil(metricas) {
     autor: metricas.autorDoAno?.nome || '',
     genero: metricas.generoDoAno?.nome || '',
     paginas,
+    paginasNum: metricas.total || 0,
   };
 
   let traco = null;
@@ -139,11 +146,13 @@ export function calcularPerfil(metricas) {
         nome: cand.nome,
         texto: preencherLacunas(cand.texto, {
           valor: valorFmt,
+          valorNum: rawVal,
           autor: metricas.maiorSerieAutor || metricas.autorDoAno?.nome || '',
           pct: res.pct,
           n: res.n,
           total,
           paginas,
+          paginasNum: metricas.total || 0,
         }),
       };
       break;
@@ -156,10 +165,16 @@ export function calcularPerfil(metricas) {
       ? `${matchPrincipal.pct}%`
       : String(matchPrincipal.n);
 
+  let textoPrincipal = principal.texto;
+  if (principal.id === 'explorador' && (metricas.mangas || 0) <= 1) {
+    textoPrincipal =
+      'Sagas envolventes e universos fantásticos: você gosta de se mudar para um mundo e ficar lá.';
+  }
+
   return {
     id: principal.id,
     nome: principal.nome,
-    texto: preencherLacunas(principal.texto, vars),
+    texto: preencherLacunas(textoPrincipal, vars),
     selo: preencherLacunas(principal.selo, vars),
     valor: valorDestaque,
     cor: principal.cor,
