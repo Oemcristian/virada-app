@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/csvParser.test.js && node tests/acceptance.test.js && node tests/dynamicCards.test.js && node tests/profiles.test.js && node tests/storage.test.js && node tests/coversAutocomplete.test.js && node tests/recommendations.test.js"
+    "test": "node tests/csvParser.test.js && node tests/acceptance.test.js && node tests/dynamicCards.test.js && node tests/profiles.test.js && node tests/storage.test.js && node tests/coversAutocomplete.test.js && node tests/recommendations.test.js && node tests/fixesAudit.test.js"
   },
   "dependencies": {
     "html-to-image": "^1.11.13",

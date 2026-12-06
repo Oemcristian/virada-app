@@ -24,6 +24,12 @@ function normalizarFrase(frase) {
   };
 }
 
+function numeroPositivoOuNull(valor) {
+  if (valor === '' || valor === null || valor === undefined) return null;
+  const n = Number(valor);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
 function normalizarLivro(livro) {
   if (!livro || typeof livro !== 'object') return null;
   return {
@@ -32,17 +38,14 @@ function normalizarLivro(livro) {
     autor: String(livro.autor || ''),
     tipo: String(livro.tipo || 'Livro'),
     genero: String(livro.genero || ''),
-    paginas: livro.paginas === '' || livro.paginas === null || livro.paginas === undefined ? null : Number(livro.paginas),
-    nota: Number(livro.nota) || 0,
+    paginas: numeroPositivoOuNull(livro.paginas),
+    nota: Number.isFinite(Number(livro.nota)) ? Math.max(0, Math.min(5, Math.round(Number(livro.nota)))) : 0,
     data: String(livro.data || ''),
     status: String(livro.status || 'Concluído'),
-    trechos: Number(livro.trechos) || 0,
+    trechos: Number.isFinite(Number(livro.trechos)) && Number(livro.trechos) >= 0 ? Math.round(Number(livro.trechos)) : 0,
     isbn: String(livro.isbn || ''),
     capa: String(livro.capa || ''),
-    anoPublicacao:
-      livro.anoPublicacao === '' || livro.anoPublicacao === null || livro.anoPublicacao === undefined
-        ? null
-        : Number(livro.anoPublicacao),
+    anoPublicacao: numeroPositivoOuNull(livro.anoPublicacao),
     resenha: String(livro.resenha || ''),
   };
 }
@@ -69,19 +72,28 @@ export function contarLivrosRascunho(rascunho) {
   return preenchidos > 0 ? preenchidos : rascunho.livros.length;
 }
 
-function montarPayload(rascunho, { reduzirCapasDataUrl = false } = {}) {
+function stripDataCover(livro, removerTodasDataUrls) {
+  if (!removerTodasDataUrls) return livro;
+  if (livro.capa.startsWith('data:')) {
+    return { ...livro, capa: '' };
+  }
+  return livro;
+}
+
+function montarPayload(rascunho, { removerTodasDataUrls = false } = {}) {
   const ano = Number(rascunho?.ano) || new Date().getFullYear();
   const livros = Array.isArray(rascunho?.livros)
-    ? rascunho.livros.map(normalizarLivro).filter(Boolean).map((livro) => {
-        if (reduzirCapasDataUrl && livro.capa.startsWith('data:') && livro.capa.length > MAX_DATA_URL_LENGTH) {
-          return { ...livro, capa: '' };
-        }
-        return livro;
-      })
+    ? rascunho.livros
+        .map(normalizarLivro)
+        .filter(Boolean)
+        .map((livro) => stripDataCover(livro, removerTodasDataUrls))
     : [];
 
   const livrosAnoAnterior = Array.isArray(rascunho?.livrosAnoAnterior)
-    ? rascunho.livrosAnoAnterior.map(normalizarLivro).filter(Boolean)
+    ? rascunho.livrosAnoAnterior
+        .map(normalizarLivro)
+        .filter(Boolean)
+        .map((livro) => stripDataCover(livro, removerTodasDataUrls))
     : [];
 
   return {
@@ -103,7 +115,7 @@ export function salvarRascunho(rascunho, { storage } = {}) {
     return { ok: true, capasRemovidas: false };
   } catch {
     try {
-      const payloadEnxuto = montarPayload(rascunho, { reduzirCapasDataUrl: true });
+      const payloadEnxuto = montarPayload(rascunho, { removerTodasDataUrls: true });
       store.setItem(DRAFT_KEY, JSON.stringify(payloadEnxuto));
       return { ok: true, capasRemovidas: true };
     } catch {

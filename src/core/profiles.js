@@ -55,6 +55,9 @@ function avaliarRegra(regra, metricas) {
     if (regra.metrica === 'mediaPaginasLivros' && metricas.livros === 0) {
       return { ok: false, n: 0, pct: 0, livros: [] };
     }
+    if (regra.metrica === 'pctMaiorGenero' && (!metricas.generos || metricas.generos.length < 2)) {
+      return { ok: false, n: 0, pct: 0, livros: [] };
+    }
     const val = metricas[regra.metrica];
     const ok = compararOperador(val, regra.op, regra.valor);
     const pct =

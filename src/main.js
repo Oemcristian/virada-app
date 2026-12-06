@@ -4,6 +4,7 @@ import './styles/app.css';
 import './styles/cards.css';
 
 import { criarLivroVazio, filtrarPorAno, parseGoodreadsCsv } from './core/csvParser.js';
+import { buscarMetadadosLivro } from './core/covers.js';
 import { calcularMetricas } from './core/metrics.js';
 import { calcularPerfil } from './core/profiles.js';
 import {
@@ -20,6 +21,7 @@ import {
   downloadAllCardsZip,
   downloadSingleCard,
   shareCardToInstagram,
+  sharePreparedFileToInstagram,
 } from './core/exporter.js';
 import { mountHomeView } from './ui/homeView.js';
 import { mountReviewView } from './ui/reviewView.js';
@@ -38,18 +40,31 @@ const state = {
   fraseDoAno: { texto: '', livro: '', autor: '' },
   viewer: null,
   cleanupReview: null,
+  cleanupStories: null,
   ehExemplo: false,
+  draftErro: false,
 };
 
 let draftSaveTimer = null;
+
+function atualizarBadgeRascunho() {
+  const el = document.querySelector('#draft-status');
+  if (!el) return;
+  if (state.draftErro) {
+    el.textContent = 'Não foi possível salvar no navegador';
+  }
+}
 
 function persistirRascunhoAgora() {
   clearTimeout(draftSaveTimer);
   draftSaveTimer = null;
   if (state.ehExemplo) return;
   if (temDadosNoRascunho(state)) {
-    salvarRascunho(state);
+    const res = salvarRascunho(state);
+    state.draftErro = !res.ok;
+    atualizarBadgeRascunho();
   } else {
+    state.draftErro = false;
     limparRascunho();
   }
 }
@@ -59,14 +74,21 @@ function agendarSalvamentoRascunho() {
   draftSaveTimer = setTimeout(() => {
     draftSaveTimer = null;
     if (temDadosNoRascunho(state)) {
-      salvarRascunho(state);
+      const res = salvarRascunho(state);
+      state.draftErro = !res.ok;
+      atualizarBadgeRascunho();
     } else {
+      state.draftErro = false;
       limparRascunho();
     }
   }, 250);
 }
 
 function renderCurrentView() {
+  if (state.cleanupStories) {
+    state.cleanupStories();
+    state.cleanupStories = null;
+  }
   if (state.viewer) {
     state.viewer.destroy();
     state.viewer = null;
@@ -123,7 +145,7 @@ function renderCurrentView() {
         limparRascunho();
       },
       onLoadExample: async (anoEscolhido) => {
-        const resp = await fetch('./dados/exemplo-cris-goodreads.csv');
+        const resp = await fetch('/dados/exemplo-cris-goodreads.csv');
         if (!resp.ok) {
           throw new Error(`HTTP ${resp.status}`);
         }
@@ -214,9 +236,43 @@ function renderCurrentView() {
   const storiesRoot = app.querySelector('#stories-root');
   state.viewer = mountStoryViewer(storiesRoot, cardsHtml);
 
+  const storiesAbort = new AbortController();
+
+  const atualizarCapaRecomendacao = (item) => {
+    if (!item?.titulo) return;
+    buscarMetadadosLivro({
+      titulo: item.titulo,
+      autor: item.autor,
+      isbn: item.isbn10 || item.asin,
+    }).then((meta) => {
+      if (!meta?.capa || state.view !== 'stories' || storiesAbort.signal.aborted) return;
+      const wrap = storiesRoot.querySelector('[data-card-id="rec"] .rec-cover-wrap');
+      if (!wrap) return;
+      const existing = wrap.querySelector('.rec-cover-img');
+      if (existing && existing.complete && existing.naturalWidth > 20 && existing.src === meta.capa) {
+        return;
+      }
+      if (existing) {
+        existing.src = meta.capa;
+      } else {
+        const img = document.createElement('img');
+        img.className = 'cv rec-cover-img';
+        img.src = meta.capa;
+        img.alt = item.titulo;
+        wrap.appendChild(img);
+      }
+    });
+  };
+
+  if (recomendacoes.destaque) {
+    atualizarCapaRecomendacao(recomendacoes.destaque);
+  }
+
   if (recomendacoes.precisaReservaOpenLibrary && metricas.generoDoAno?.nome) {
-    buscarRecomendacaoReservaOpenLibrary(metricas.generoDoAno.nome, livrosConhecidos).then((reserva) => {
-      if (!reserva || state.view !== 'stories') return;
+    buscarRecomendacaoReservaOpenLibrary(metricas.generoDoAno.nome, livrosConhecidos, {
+      signal: storiesAbort.signal,
+    }).then((reserva) => {
+      if (!reserva || state.view !== 'stories' || storiesAbort.signal.aborted) return;
       const recEl = storiesRoot.querySelector('[data-card-id="rec"]');
       if (!recEl) return;
       const atualizada = {
@@ -225,14 +281,39 @@ function renderCurrentView() {
         alternativas: recomendacoes.todos.filter((x) => x.asin !== reserva.asin).slice(0, 2),
       };
       recEl.innerHTML = renderRecommendationCardInnerHtml(atualizada);
+      atualizarCapaRecomendacao(reserva);
     });
   }
 
+  const btnBackReview = app.querySelector('#btn-back-review');
   const btnOne = app.querySelector('#btn-download-one');
   const btnZip = app.querySelector('#btn-download-zip');
   const btnIg = app.querySelector('#btn-share-ig');
   const toast = app.querySelector('#export-toast');
   let toastTimer = null;
+  let pendingShare = null;
+
+  const limparPendingShare = () => {
+    pendingShare = null;
+    if (btnIg) btnIg.textContent = 'Instagram';
+  };
+
+  storiesRoot.querySelector('#deck')?.addEventListener(
+    'scroll',
+    () => {
+      if (pendingShare && state.viewer && state.viewer.getCurrentIndex() !== pendingShare.slideIndex) {
+        limparPendingShare();
+      }
+    },
+    { passive: true }
+  );
+
+  state.cleanupStories = () => {
+    storiesAbort.abort();
+    clearTimeout(toastTimer);
+    toastTimer = null;
+    pendingShare = null;
+  };
 
   const showToast = (msg, ms = 3600) => {
     clearTimeout(toastTimer);
@@ -246,12 +327,13 @@ function renderCurrentView() {
   };
 
   const setExportBusy = (busy) => {
+    if (btnBackReview) btnBackReview.disabled = busy;
     btnOne.disabled = busy;
     btnZip.disabled = busy;
     btnIg.disabled = busy;
   };
 
-  app.querySelector('#btn-back-review')?.addEventListener('click', () => {
+  btnBackReview?.addEventListener('click', () => {
     state.view = 'review';
     renderCurrentView();
   });
@@ -297,16 +379,41 @@ function renderCurrentView() {
     const slides = state.viewer.getSlides();
     const slide = slides[idx];
     if (!slide) return;
+
+    // Segundo toque imediato (gesto fresco) quando o navegador bloqueou o share após render assíncrono
+    if (pendingShare && pendingShare.slideIndex === idx) {
+      const pronto = pendingShare;
+      limparPendingShare();
+      try {
+        const res = await sharePreparedFileToInstagram(pronto.file, pronto.filename, pronto.blob);
+        if (res.mode === 'shared') {
+          showToast('Card enviado para o Instagram / compartilhamento!');
+        } else if (res.mode === 'cancelled') {
+          toast.hidden = true;
+        } else {
+          showToast('PNG 1080×1920 baixado! Abra o Instagram Stories e escolha a imagem na galeria.', 5500);
+        }
+      } catch (err) {
+        showToast(`Erro ao compartilhar: ${err.message}`);
+      }
+      return;
+    }
+
+    limparPendingShare();
     setExportBusy(true);
     showToast('Preparando card para o Instagram...', 0);
     try {
       const res = await shareCardToInstagram(slide, idx, state.ano);
       if (res.mode === 'shared') {
-        showToast('Card enviado para compartilhamento!');
+        showToast('Card enviado para o Instagram / compartilhamento!');
       } else if (res.mode === 'cancelled') {
         toast.hidden = true;
+      } else if (res.mode === 'needs-tap') {
+        pendingShare = { slideIndex: idx, file: res.file, blob: res.blob, filename: res.filename };
+        if (btnIg) btnIg.textContent = 'Abrir Instagram';
+        showToast("Imagem pronta! Toque em 'Abrir Instagram' para enviar aos Stories.", 6000);
       } else {
-        showToast('PNG 1080×1920 baixado! No celular, este botão abre direto o menu do Instagram Stories.', 5000);
+        showToast('PNG 1080×1920 baixado! Abra o Instagram Stories e escolha a imagem na galeria.', 5500);
       }
     } catch (err) {
       showToast(`Erro ao compartilhar: ${err.message}`);

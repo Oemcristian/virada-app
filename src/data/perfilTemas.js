@@ -120,6 +120,21 @@ export const PERFIL_TEMAS = {
     texSize: '88px 88px',
     texOp: 0.2,
   },
+  filosofo: {
+    bg: 'radial-gradient(100% 60% at 50% 60%, #FFE80066, transparent 62%), linear-gradient(170deg, #1A1A2E, #3c4d73)',
+    ink: '#ffffff',
+    accent: '#FFE800',
+    numC: '#3c4d73',
+    numS: '#FFE800',
+    tex: svgUri(
+      84,
+      84,
+      `<circle cx='24' cy='24' r='9'/><path d='M24 15v-3M14 24h-3M37 24h-3'/>` +
+        `<path d='M48 56c0-5 4-9 9-9s9 4 9 9c0 3-2 5-3 7H51c-1-2-3-4-3-7z' opacity='.75'/>`
+    ),
+    texSize: '84px 84px',
+    texOp: 0.18,
+  },
   aprendiz: {
     bg: 'radial-gradient(100% 60% at 50% 60%, #7cc4ff88, transparent 62%), linear-gradient(170deg, #0078BF, #0d4f6b)',
     ink: '#ffffff',

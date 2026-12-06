@@ -21,9 +21,16 @@ function contarPendentes(livros) {
   return livros.filter((l) => !l.genero || !l.paginas || Number(l.paginas) <= 0).length;
 }
 
+function temObraPronta(livros) {
+  return livros.some(
+    (l) => l.status === 'Concluído' && String(l.titulo || '').trim().length > 0
+  );
+}
+
 export function mountReviewView(container, state, callbacks) {
   const { onBackHome, onChangeYear, onGenerateStories, onStateChange, onClearDraft } = callbacks;
   let cancelled = false;
+  let enrichRunId = 0;
   let acTimer = null;
   let acController = null;
   let acOpenIdx = -1;
@@ -67,6 +74,7 @@ export function mountReviewView(container, state, callbacks) {
     closeAutocomplete();
     const livros = state.livros;
     const pendentes = contarPendentes(livros);
+    const podeGerar = temObraPronta(livros);
 
     const anosSelect =
       state.anosDisponiveis && state.anosDisponiveis.length > 0
@@ -97,7 +105,7 @@ export function mountReviewView(container, state, callbacks) {
               }
               <button type="button" id="btn-clear-all" class="btn btn-secondary btn-sm">Limpar tudo</button>
               <button type="button" id="btn-back-home" class="btn btn-secondary btn-sm">← Início</button>
-              <button type="button" id="btn-generate-top" class="btn btn-primary btn-sm" ${livros.length === 0 ? 'disabled' : ''}>Gerar stories →</button>
+              <button type="button" id="btn-generate-top" class="btn btn-primary btn-sm" ${podeGerar ? '' : 'disabled'}>Gerar stories →</button>
             </div>
           </header>
 
@@ -136,7 +144,7 @@ export function mountReviewView(container, state, callbacks) {
 
           <footer class="review-bottom-bar">
             <button type="button" id="btn-add-book" class="btn btn-secondary">+ Adicionar livro</button>
-            <button type="button" id="btn-generate-bottom" class="btn btn-primary" ${livros.length === 0 ? 'disabled' : ''}>
+            <button type="button" id="btn-generate-bottom" class="btn btn-primary" ${podeGerar ? '' : 'disabled'}>
               Gerar stories →
             </button>
           </footer>
@@ -286,10 +294,20 @@ export function mountReviewView(container, state, callbacks) {
 
     const draftStatusEl = container.querySelector('#draft-status');
     if (draftStatusEl) {
-      draftStatusEl.textContent = temDadosNoRascunho(state)
-        ? 'Rascunho salvo no navegador'
-        : 'Salvo automaticamente ao digitar';
+      if (state.draftErro) {
+        draftStatusEl.textContent = 'Não foi possível salvar no navegador';
+      } else {
+        draftStatusEl.textContent = temDadosNoRascunho(state)
+          ? 'Rascunho salvo no navegador'
+          : 'Salvo automaticamente ao digitar';
+      }
     }
+
+    const podeGerar = temObraPronta(livros);
+    const btnTop = container.querySelector('#btn-generate-top');
+    const btnBottom = container.querySelector('#btn-generate-bottom');
+    if (btnTop) btnTop.disabled = !podeGerar;
+    if (btnBottom) btnBottom.disabled = !podeGerar;
 
     const existingAlert = container.querySelector('#review-alert');
     if (pendentes > 0) {
@@ -308,11 +326,14 @@ export function mountReviewView(container, state, callbacks) {
   };
 
   const startAutoCoverSearch = () => {
-    const progressEl = container.querySelector('#covers-progress');
+    enrichRunId += 1;
+    const myRunId = enrichRunId;
     enriquecerLivros(state.livros, {
-      isCancelled: () => cancelled,
+      isCancelled: () => cancelled || myRunId !== enrichRunId,
       onProgress: (done, total) => {
-        if (!progressEl || cancelled) return;
+        if (cancelled || myRunId !== enrichRunId) return;
+        const progressEl = container.querySelector('#covers-progress');
+        if (!progressEl) return;
         if (done < total) {
           progressEl.hidden = false;
           progressEl.textContent = `Buscando capas em português e metadados... (${done}/${total})`;
@@ -320,9 +341,11 @@ export function mountReviewView(container, state, callbacks) {
           progressEl.hidden = true;
         }
       },
-      onBookUpdate: (idx) => {
-        if (cancelled) return;
-        updateRowDom(idx);
+      onBookUpdate: (_, livro) => {
+        if (cancelled || myRunId !== enrichRunId) return;
+        const curIdx = state.livros.indexOf(livro);
+        if (curIdx === -1) return;
+        updateRowDom(curIdx);
         onStateChange?.({ auto: true });
       },
     });
@@ -340,7 +363,7 @@ export function mountReviewView(container, state, callbacks) {
           <button type="button" class="ac-item${i === acHighlight ? ' active' : ''}" data-ac-pick="${i}" role="option">
             ${
               item.capa
-                ? `<img class="ac-thumb" src="${esc(item.capa)}" alt="" onerror="this.style.display='none'">`
+                ? `<img class="ac-thumb" src="${esc(item.capa)}" alt="">`
                 : `<div class="ac-thumb-empty">Sem capa</div>`
             }
             <div class="ac-meta">
@@ -440,6 +463,7 @@ export function mountReviewView(container, state, callbacks) {
 
   const bindEvents = () => {
     container.querySelector('#btn-clear-all')?.addEventListener('click', () => {
+      enrichRunId += 1;
       cancelled = false;
       state.livros = [criarLivroVazio(state.ano)];
       state.livrosAnoAnterior = [];
@@ -578,24 +602,41 @@ export function mountReviewView(container, state, callbacks) {
       }
     });
 
-    container.querySelector('#books-list')?.addEventListener('change', (e) => {
+    const booksListEl = container.querySelector('#books-list');
+
+    booksListEl?.addEventListener(
+      'error',
+      (e) => {
+        if (e.target?.classList?.contains('ac-thumb')) {
+          e.target.style.display = 'none';
+        }
+      },
+      true
+    );
+
+    booksListEl?.addEventListener('change', (e) => {
       const target = e.target;
       if (target.dataset.action === 'upload-cover') {
         const idx = Number(target.dataset.index);
+        const livro = state.livros[idx];
         const file = target.files && target.files[0];
-        if (!file || !state.livros[idx]) return;
+        if (!file || !livro) return;
+        const myRunId = enrichRunId;
         const reader = new FileReader();
         reader.onload = () => {
-          state.livros[idx].capa = String(reader.result || '');
-          state.livros[idx].capaManual = true;
+          if (cancelled || myRunId !== enrichRunId) return;
+          const curIdx = state.livros.indexOf(livro);
+          if (curIdx === -1) return;
+          livro.capa = String(reader.result || '');
+          livro.capaManual = true;
           onStateChange?.();
-          updateRowDom(idx);
+          updateRowDom(curIdx);
         };
         reader.readAsDataURL(file);
       }
     });
 
-    container.querySelector('#books-list')?.addEventListener('focusout', async (e) => {
+    booksListEl?.addEventListener('focusout', async (e) => {
       const target = e.target;
       const idx = Number(target?.dataset?.index);
       const field = target?.dataset?.field;
@@ -610,10 +651,13 @@ export function mountReviewView(container, state, callbacks) {
       if (!livro || livro.capa || livro.capaManual || livro._autoBuscando) return;
       if (String(livro.titulo || '').trim().length < 2 || String(livro.autor || '').trim().length < 2) return;
 
+      const myRunId = enrichRunId;
       livro._autoBuscando = true;
       try {
         const meta = await buscarMetadadosLivro(livro);
-        if (cancelled || state.livros[idx] !== livro) return;
+        if (cancelled || myRunId !== enrichRunId) return;
+        const curIdx = state.livros.indexOf(livro);
+        if (curIdx === -1) return;
         let mudou = false;
         if (meta.capa && !livro.capa && !livro.capaManual) {
           livro.capa = meta.capa;
@@ -631,7 +675,7 @@ export function mountReviewView(container, state, callbacks) {
           livro.anoPublicacao = meta.anoPublicacao;
         }
         if (mudou) {
-          updateRowDom(idx);
+          updateRowDom(curIdx);
           onStateChange?.();
         }
       } finally {
@@ -639,7 +683,7 @@ export function mountReviewView(container, state, callbacks) {
       }
     });
 
-    container.querySelector('#books-list')?.addEventListener('click', async (e) => {
+    booksListEl?.addEventListener('click', async (e) => {
       const removeBtn = e.target.closest('[data-action="remove"]');
       if (removeBtn) {
         const idx = Number(removeBtn.dataset.index);
@@ -655,10 +699,14 @@ export function mountReviewView(container, state, callbacks) {
         const idx = Number(fetchBtn.dataset.index);
         const livro = state.livros[idx];
         if (!livro) return;
+        const myRunId = enrichRunId;
         fetchBtn.disabled = true;
         fetchBtn.textContent = 'Buscando...';
         try {
           const meta = await buscarMetadadosLivro(livro, { forcar: true });
+          if (cancelled || myRunId !== enrichRunId) return;
+          const curIdx = state.livros.indexOf(livro);
+          if (curIdx === -1) return;
           if (meta.capa) {
             livro.capa = meta.capa;
             livro.capaManual = false;
@@ -667,10 +715,12 @@ export function mountReviewView(container, state, callbacks) {
           if (meta.genero && !livro.genero) livro.genero = meta.genero;
           if (meta.anoPublicacao && !livro.anoPublicacao) livro.anoPublicacao = meta.anoPublicacao;
           onStateChange?.();
-          updateRowDom(idx);
+          updateRowDom(curIdx);
         } finally {
-          fetchBtn.disabled = false;
-          fetchBtn.textContent = 'Buscar capa';
+          if (fetchBtn.isConnected) {
+            fetchBtn.disabled = false;
+            fetchBtn.textContent = 'Buscar capa';
+          }
         }
       }
     });

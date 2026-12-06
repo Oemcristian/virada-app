@@ -1,3 +1,5 @@
+import { normalizarTexto } from '../data/generos.js';
+
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MESES_COMPLETOS = [
   'janeiro',
@@ -17,7 +19,14 @@ const MESES_COMPLETOS = [
 function parseIsoDate(iso) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
   if (!match) return null;
-  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const ano = Number(match[1]);
+  const mes = Number(match[2]);
+  const dia = Number(match[3]);
+  const d = new Date(ano, mes - 1, dia);
+  if (d.getFullYear() !== ano || d.getMonth() !== mes - 1 || d.getDate() !== dia) {
+    return null;
+  }
+  return d;
 }
 
 function isAnoBissexto(ano) {
@@ -151,10 +160,11 @@ export function calcularMetricas({
   for (const livro of concluidos) {
     const autor = String(livro.autor || '').trim();
     if (!autor) continue;
-    if (!autoresMap.has(autor)) {
-      autoresMap.set(autor, { nome: autor, obras: 0, paginas: 0, livros: [] });
+    const autorKey = normalizarTexto(autor) || autor;
+    if (!autoresMap.has(autorKey)) {
+      autoresMap.set(autorKey, { nome: autor, obras: 0, paginas: 0, livros: [] });
     }
-    const entry = autoresMap.get(autor);
+    const entry = autoresMap.get(autorKey);
     entry.obras += 1;
     entry.paginas += pag(livro);
     entry.livros.push(livro);

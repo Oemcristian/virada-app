@@ -85,47 +85,6 @@ body.mode-stories {
   text-align: center;
 }
 
-@media (max-width: 980px) {
-  body.mode-stories {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    width: 100%;
-    overflow-x: hidden;
-  }
-
-  .stories-topbar {
-    position: static;
-    width: 100%;
-    max-width: 100vw;
-    padding: 8px 10px;
-    background: #0b0b0f;
-    pointer-events: auto;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 6px;
-  }
-
-  .stories-actions {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px;
-  }
-
-  .back-review-btn,
-  .story-action-btn {
-    padding: 7px 10px;
-    font-size: 11.5px;
-    white-space: nowrap;
-  }
-
-  .phone {
-    margin: 0 auto;
-    height: calc(100svh - 50px);
-  }
-}
-
 /* Palco offscreen para exportação PNG limpa em 1080x1920 */
 .export-stage {
   position: fixed;
@@ -208,11 +167,6 @@ body.mode-stories {
   transform: none;
 }
 
-.export-stage .rise {
-  transform: none;
-  opacity: 1;
-}
-
 .export-stage .sp i,
 .export-stage .mg .bar {
   transform: none;
@@ -231,10 +185,73 @@ body.mode-stories {
   box-shadow: 0 30px 80px #0009;
 }
 
+@media (max-width: 980px) {
+  body.mode-stories {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    height: 100svh;
+    overflow: hidden;
+  }
+
+  body.mode-stories #app {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .stories-topbar {
+    position: static;
+    flex-shrink: 0;
+    width: 100%;
+    max-width: 100vw;
+    padding: 8px 10px;
+    background: #0b0b0f;
+    pointer-events: auto;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .stories-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .back-review-btn,
+  .story-action-btn {
+    padding: 7px 10px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  #stories-root {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .phone {
+    margin: 0 auto;
+    height: 100%;
+    width: min(100vw, calc((100svh - 56px) * 9 / 16), 460px);
+  }
+}
+
 @media (max-width: 520px) {
   .phone {
     width: 100vw;
-    height: 100svh;
+    height: 100%;
     border-radius: 0;
   }
 }
@@ -1830,7 +1847,7 @@ img.cv {
   line-height: 1.38;
   color: rgba(26, 26, 46, 0.86);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -2170,4 +2187,118 @@ img.cv {
   .s * {
     animation: none;
   }
+}
+
+/* Trava dimensões fixas de 450x800 dentro de .export-stage (independe da janela/celular) */
+.export-stage .s {
+  padding: 54px 26px 84px;
+}
+
+.export-stage .s h2 {
+  font-size: 40px;
+}
+
+.export-stage .cover .d {
+  font-size: 68px;
+}
+
+.export-stage .pages .vnum {
+  font-size: 126px;
+}
+
+.export-stage .pages .pcol .d.pv {
+  font-size: 33px;
+}
+
+.export-stage .torre h2.d {
+  font-size: 30px;
+}
+
+.export-stage .tw-hero b {
+  font-size: 76px;
+}
+
+.export-stage .tw-fig {
+  min-height: 200px;
+}
+
+.export-stage .vs .xbig {
+  font-size: 128px;
+}
+
+.export-stage .fan {
+  height: 210px;
+  margin: auto 0 60px;
+}
+
+.export-stage .saga {
+  gap: 5px;
+}
+
+.export-stage .saga div {
+  padding: 7px 12px;
+}
+
+.export-stage .genre .d {
+  font-size: 76px;
+}
+
+.export-stage .gfan img,
+.export-stage .gfan .fake {
+  width: 72px;
+  height: 108px;
+  margin-left: -30px;
+}
+
+.export-stage .rank {
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.export-stage .rank > div {
+  grid-template-columns: 1.5em 46px minmax(0, 1fr) auto;
+  padding-bottom: 8px;
+}
+
+.export-stage .rank > div:first-child {
+  grid-template-columns: 1.5em 74px minmax(0, 1fr);
+  padding: 12px;
+}
+
+.export-stage .rank > div:first-child .n {
+  font-size: 56px;
+}
+
+.export-stage .rank > div:first-child b {
+  font-size: 22px;
+}
+
+.export-stage .s.paper.marks .d.num {
+  font-size: 232px;
+}
+
+.export-stage .marks .ql {
+  gap: 7px;
+}
+
+.export-stage .qr {
+  font-size: 14px;
+}
+
+.export-stage .s.page h2.d {
+  font-size: 34px;
+}
+
+.export-stage .orbit {
+  --orb-r: 142px;
+}
+
+.export-stage .rec-cta,
+.export-stage .rec-disclosure,
+.export-stage .rec-alt-cta {
+  display: none;
+}
+
+.export-stage .rec-export-url {
+  display: block;
 }

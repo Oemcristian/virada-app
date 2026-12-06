@@ -18,8 +18,14 @@ function parseDataGoodreads(valor) {
   const match = /^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/.exec(raw);
   if (!match) return null;
   const ano = Number(match[1]);
-  const mes = String(Number(match[2])).padStart(2, '0');
-  const dia = String(Number(match[3])).padStart(2, '0');
+  const mesNum = Number(match[2]);
+  const diaNum = Number(match[3]);
+  const d = new Date(ano, mesNum - 1, diaNum);
+  if (d.getFullYear() !== ano || d.getMonth() !== mesNum - 1 || d.getDate() !== diaNum) {
+    return null;
+  }
+  const mes = String(mesNum).padStart(2, '0');
+  const dia = String(diaNum).padStart(2, '0');
   return {
     ano,
     iso: `${ano}-${mes}-${dia}`,
@@ -39,8 +45,11 @@ function detectarAbandono(bookshelves) {
 
 export function criarLivroVazio(ano = new Date().getFullYear()) {
   const hoje = new Date();
-  const mes = String(hoje.getMonth() + 1).padStart(2, '0');
-  const dia = String(hoje.getDate()).padStart(2, '0');
+  const anoNum = Number(ano) || hoje.getFullYear();
+  const mesNum = hoje.getMonth() + 1;
+  const ultimoDia = new Date(anoNum, mesNum, 0).getDate();
+  const mes = String(mesNum).padStart(2, '0');
+  const dia = String(Math.min(hoje.getDate(), ultimoDia)).padStart(2, '0');
   return {
     id: crypto.randomUUID ? crypto.randomUUID() : `livro-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     titulo: '',
@@ -49,7 +58,7 @@ export function criarLivroVazio(ano = new Date().getFullYear()) {
     genero: '',
     paginas: null,
     nota: 0,
-    data: `${ano}-${mes}-${dia}`,
+    data: `${anoNum}-${mes}-${dia}`,
     status: 'Concluído',
     trechos: 0,
     isbn: '',

@@ -6,7 +6,7 @@
       "nome": "Romântico Incurável",
       "regra": { "generos": ["Romance"], "min": 0.4 },
       "texto": "Você lê com o coração na mão: {n} de {total} obras foram romance. Final feliz? Nem sempre. Mas você sempre volta.",
-      "selo": "{pct}% de romance",
+      "selo": "de romance",
       "cor": "#FF48B0"
     },
     {
@@ -14,7 +14,7 @@
       "nome": "Colecionador de Calafrios",
       "regra": { "generos": ["Terror"], "min": 0.3 },
       "texto": "Luz acesa, porta trancada e mais um capítulo: {n} das suas leituras foram de terror. Quem precisa dormir?",
-      "selo": "{n} noites mal dormidas",
+      "selo": "noites mal dormidas",
       "cor": "#1A1A2E"
     },
     {
@@ -22,7 +22,7 @@
       "nome": "Detetive de Sofá",
       "regra": { "generos": ["Suspense"], "min": 0.35 },
       "texto": "Você desconfia de todo mundo, até do narrador. {n} mistérios resolvidos este ano, quase sempre antes do final.",
-      "selo": "{n} casos encerrados",
+      "selo": "casos encerrados",
       "cor": "#0078BF"
     },
     {
@@ -30,7 +30,7 @@
       "nome": "Viajante do Futuro",
       "regra": { "generos": ["Ficção Científica"], "min": 0.3 },
       "texto": "Naves, distopias e outros planetas: {n} das suas leituras se passam em futuros que ainda não chegaram.",
-      "selo": "{pct}% de ficção científica",
+      "selo": "de ficção científica",
       "cor": "#7cc4ff"
     },
     {
@@ -38,7 +38,7 @@
       "nome": "Otaku de Carteirinha",
       "regra": { "tipos": ["Mangá"], "min": 0.5 },
       "texto": "Da direita para a esquerda, volume após volume: {n} das suas obras foram mangá. O próximo arco sempre parece o melhor.",
-      "selo": "{n} mangás",
+      "selo": "mangás",
       "cor": "#FF48B0"
     },
     {
@@ -46,7 +46,7 @@
       "nome": "Leitor de Quadrinho em Quadrinho",
       "regra": { "tipos": ["HQ"], "min": 0.4 },
       "texto": "Para você, texto e desenho nasceram juntos: {n} HQs no ano, cada página lida duas vezes, uma para a história e outra para a arte.",
-      "selo": "{n} HQs",
+      "selo": "HQs",
       "cor": "#FFE800"
     },
     {
@@ -58,11 +58,19 @@
       "cor": "#0078BF"
     },
     {
+      "id": "filosofo",
+      "nome": "Pensador de Poltrona",
+      "regra": { "generos": ["Filosofia"], "min": 0.3 },
+      "texto": "Questões eternas, boas dúvidas e anotações na margem: {n} leituras de filosofia para pensar devagar.",
+      "selo": "leituras de filosofia",
+      "cor": "#5B6C8F"
+    },
+    {
       "id": "aprendiz",
       "nome": "Aprendiz Eterno",
       "regra": { "generos": ["Não-Ficção"], "min": 0.4 },
       "texto": "Cada livro é uma aula que você escolheu assistir: {n} leituras de não-ficção. Seu caderno de anotações agradece.",
-      "selo": "{n} aulas particulares",
+      "selo": "aulas particulares",
       "cor": "#0078BF"
     },
     {
@@ -70,7 +78,7 @@
       "nome": "Curioso de Vidas Alheias",
       "regra": { "generos": ["Biografia"], "min": 0.3 },
       "texto": "Você gosta de gente de verdade: {n} biografias e memórias. Ninguém escreve plot twist como a vida real.",
-      "selo": "{n} vidas lidas",
+      "selo": "vidas lidas",
       "cor": "#FFE800"
     },
     {
@@ -78,7 +86,7 @@
       "nome": "Alma de Poeta",
       "regra": { "generos": ["Poesia"], "min": 0.25 },
       "texto": "Você lê devagar, em voz baixa e às vezes duas vezes: {n} livros de poesia no ano.",
-      "selo": "{n} livros de poesia",
+      "selo": "livros de poesia",
       "cor": "#FF48B0"
     },
     {
@@ -86,7 +94,7 @@
       "nome": "Caçador de Clássicos",
       "regra": { "metrica": "pctClassicos", "op": ">=", "valor": 0.4 },
       "texto": "Você conversa com gente que morreu há muito tempo, e elas respondem: {pct}% das suas leituras foram publicadas antes de 1950.",
-      "selo": "{pct}% de clássicos",
+      "selo": "de clássicos",
       "cor": "#1A1A2E"
     },
     {
@@ -94,7 +102,7 @@
       "nome": "Riso Garantido",
       "regra": { "generos": ["Comédia"], "min": 0.25 },
       "texto": "Você lê para rir, e rir alto: {n} livros de humor. Quem estava perto certamente perguntou do que se tratava.",
-      "selo": "{n} gargalhadas no mínimo",
+      "selo": "gargalhadas no mínimo",
       "cor": "#FFE800"
     },
     {
@@ -102,7 +110,7 @@
       "nome": "Leitor de Cabeceira",
       "regra": { "generos": ["Religião"], "min": 0.3 },
       "texto": "Seus livros falam de fé, sentido e silêncio: {n} leituras para cuidar da alma.",
-      "selo": "{n} leituras de fé",
+      "selo": "leituras de fé",
       "cor": "#7cc4ff"
     },
     {
@@ -110,7 +118,7 @@
       "nome": "Jovem de Espírito",
       "regra": { "generos": ["Jovem Adulto"], "min": 0.4 },
       "texto": "Primeiros amores, grandes jornadas e muita emoção: {n} livros jovens adultos. Idade é só um número na ficha.",
-      "selo": "{n} jornadas de formação",
+      "selo": "jornadas de formação",
       "cor": "#FF48B0"
     }
   ],
@@ -168,7 +176,7 @@
     "id": "leitor",
     "nome": "Leitor de Corpo e Alma",
     "texto": "{total} obras, {paginas} páginas e um ano inteiro de histórias. Cada uma deixou alguma coisa.",
-    "selo": "{total} histórias",
+    "selo": "histórias",
     "cor": "#0078BF"
   }
 }

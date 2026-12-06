@@ -1,6 +1,7 @@
 import catalogoPadrao from '../data/recomendacoes.json' with { type: 'json' };
 import { AMAZON_TAG } from '../config.js';
 import { normalizarTexto } from '../data/generos.js';
+import { obterDoCache } from './covers.js';
 
 const SUBJECT_EN_POR_GENERO = {
   romance: 'romance',
@@ -40,8 +41,8 @@ export function limparTituloBase(titulo) {
 
 export function isbn13ParaIsbn10(isbn) {
   const clean = String(isbn || '').replace(/[^0-9Xx]/g, '').toUpperCase();
-  if (clean.length === 10) return clean;
-  if (clean.length === 13 && clean.startsWith('978')) {
+  if (/^\d{9}[\dX]$/.test(clean)) return clean;
+  if (/^978\d{10}$/.test(clean)) {
     const core = clean.slice(3, 12);
     let sum = 0;
     for (let i = 0; i < 9; i += 1) {
@@ -56,8 +57,8 @@ export function isbn13ParaIsbn10(isbn) {
 
 export function linkAmazonAfiliado(asin, tag = AMAZON_TAG) {
   const cleanAsin = String(asin || '').trim();
-  if (!cleanAsin) return '';
-  return `https://www.amazon.com.br/dp/${cleanAsin}?tag=${encodeURIComponent(tag)}`;
+  if (!/^[A-Za-z0-9]{10}$/.test(cleanAsin)) return '';
+  return `https://www.amazon.com.br/dp/${encodeURIComponent(cleanAsin)}?tag=${encodeURIComponent(tag)}`;
 }
 
 export function capaRecomendacaoOpenLibrary(item) {
@@ -109,6 +110,10 @@ function livroJaFoiLido(item, lidosSet) {
 function enriquecerItemSaida(item, extras = {}) {
   const asin = String(item.asin || item.isbn10 || '').trim();
   const isbn10 = String(item.isbn10 || item.asin || '').trim();
+  const cached = obterDoCache({ titulo: item.titulo, autor: item.autor, isbn: isbn10 || asin });
+  const olUrl = item.coverId
+    ? `https://covers.openlibrary.org/b/id/${item.coverId}-L.jpg`
+    : capaRecomendacaoOpenLibrary({ isbn10, asin });
   return {
     titulo: item.titulo,
     autor: item.autor,
@@ -121,9 +126,7 @@ function enriquecerItemSaida(item, extras = {}) {
     pontos: extras.pontos ?? 0,
     regras: extras.regras || [],
     linkAmazon: linkAmazonAfiliado(asin),
-    capaUrl: item.coverId
-      ? `https://covers.openlibrary.org/b/id/${item.coverId}-L.jpg`
-      : capaRecomendacaoOpenLibrary({ isbn10, asin }),
+    capaUrl: cached?.capa || olUrl,
   };
 }
 

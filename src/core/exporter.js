@@ -128,7 +128,7 @@ function finalizarEstadosNoClone(clone) {
 
   // No card de recomendação exportado, esconde botão/aviso de afiliado e exibe o domínio (Seção 12.3)
   if (clone.dataset.cardId === 'rec' || clone.classList.contains('rec')) {
-    clone.querySelectorAll('.rec-cta, .rec-disclosure').forEach((el) => {
+    clone.querySelectorAll('.rec-cta, .rec-disclosure, .rec-alt-cta').forEach((el) => {
       el.style.display = 'none';
     });
     clone.querySelectorAll('.rec-alt').forEach((el) => {
@@ -171,7 +171,12 @@ export async function renderCardToBlob(slideEl) {
   stage.appendChild(deck);
   document.body.appendChild(stage);
 
-  // Aguarda um frame para garantir layout e imagens decodificadas
+  // Garante imagens decodificadas e layout estabilizado antes de capturar
+  await Promise.all(
+    [...clone.querySelectorAll('img')].map((img) =>
+      typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve()
+    )
+  );
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   try {
@@ -226,23 +231,37 @@ export async function downloadAllCardsZip(slides, { ano, onProgress } = {}) {
   return zipName;
 }
 
+export async function sharePreparedFileToInstagram(file, filename, fallbackBlob = null) {
+  if (typeof navigator !== 'undefined' && navigator.share) {
+    try {
+      await navigator.share({ files: [file] });
+      return { mode: 'shared', filename };
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        return { mode: 'cancelled', filename };
+      }
+      if (err && err.name === 'NotAllowedError') {
+        return { mode: 'needs-tap', file, blob: fallbackBlob || file, filename };
+      }
+    }
+  }
+
+  if (fallbackBlob) {
+    dispararDownload(fallbackBlob, filename);
+    return { mode: 'download-fallback', filename };
+  }
+  return { mode: 'unsupported', filename };
+}
+
 export async function shareCardToInstagram(slideEl, index, ano) {
   const { blob } = await renderCardToBlob(slideEl);
   const filename = nomeArquivoCard(slideEl, index, ano);
   const file = new File([blob], filename, { type: 'image/png' });
 
   if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({
-        files: [file],
-        title: `Páginas Viradas ${ano}`,
-        text: 'Minha retrospectiva de leitura no Páginas Viradas!',
-      });
-      return { mode: 'shared', filename };
-    } catch (err) {
-      if (err && err.name === 'AbortError') {
-        return { mode: 'cancelled', filename };
-      }
+    const res = await sharePreparedFileToInstagram(file, filename, blob);
+    if (res.mode !== 'unsupported') {
+      return res;
     }
   }
 

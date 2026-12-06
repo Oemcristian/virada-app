@@ -19,6 +19,7 @@ const GENRE_COLORS = {
   'Mangá': '#0078BF',
   'Suspense': '#1A1A2E',
   'Não-Ficção': '#7B4FD6',
+  'Filosofia': '#5B6C8F',
   'Ficção Científica': '#00A99D',
   'Biografia': '#FF7A3D',
   'Comédia': '#9FD3F0',
@@ -378,7 +379,7 @@ export function renderRecommendationCardInnerHtml(recomendacoes) {
     <div class="rec-main">
       <div class="rec-cover-wrap">
         <div class="cv fake rec-cover-fb"><span>${esc(d.titulo)}</span><i></i><span style="font-weight:600;font-size:.85em">${esc(d.autor || '')}</span></div>
-        ${d.capaUrl ? `<img class="cv rec-cover-img" src="${esc(d.capaUrl)}" alt="${esc(d.titulo)}" onerror="this.remove()">` : ''}
+        ${d.capaUrl ? `<img class="cv rec-cover-img" src="${esc(d.capaUrl)}" alt="${esc(d.titulo)}">` : ''}
       </div>
       <div class="rec-info">
         <div class="rec-badges">
@@ -412,7 +413,7 @@ export function renderRecommendationCardInnerHtml(recomendacoes) {
               </div>
               <div class="rec-alt-badges">
                 ${alt.joia ? `<span class="rec-joia">Joia</span>` : ''}
-                <span>Amazon →</span>
+                <span class="rec-alt-cta">Amazon →</span>
               </div>
             </a>
           `
@@ -493,12 +494,17 @@ export function buildCardsData(m, options = {}) {
   const refsAbaixo = refs.filter((r) => m.alturaM >= r.altura);
   const maiorSuperada = refsAbaixo[refsAbaixo.length - 1] || null;
   const anotacaoPilha = maiorSuperada
-    ? `${cm(m.alturaM - maiorSuperada.altura)} mais alta que ${maiorSuperada.art}!`
+    ? Math.round(Math.abs(m.alturaM - maiorSuperada.altura) * 100) === 0
+      ? `da mesma altura que ${maiorSuperada.art}!`
+      : `${cm(m.alturaM - maiorSuperada.altura)} mais alta que ${maiorSuperada.art}!`
     : `${fmt(m.folhas)} folhas empilhadas!`;
 
   const blocosPilha = [
     ...refs.slice(0, 3).map((r) => {
       if (m.alturaM >= r.altura) {
+        if (Math.round(Math.abs(m.alturaM - r.altura) * 100) === 0) {
+          return ['=', `mesma altura que ${r.art}`];
+        }
         return [`+${cm(m.alturaM - r.altura)}`, `que ${r.prep}`];
       }
       const pct = Math.max(1, Math.round((m.alturaM / r.altura) * 100));
@@ -607,8 +613,7 @@ export function buildCardsData(m, options = {}) {
   // 6. Autor do ano (só se >= 2 obras)
   if (m.autorDoAno && m.autorDoAno.obras >= 2) {
     const a = m.autorDoAno;
-    const baseLivros = m.paginasLivros > 0 ? m.paginasLivros : m.total;
-    const pctAutor = baseLivros > 0 ? Math.round((a.paginas / baseLivros) * 100) : 0;
+    const pctAutor = m.total > 0 ? Math.round((a.paginas / m.total) * 100) : 0;
     const fanBooks = a.livros.slice(0, 7);
     const fanHtml = fanBooks
       .map((b, i) => {
@@ -787,6 +792,12 @@ export function buildCardsData(m, options = {}) {
   if (m.mesDeOuro) {
     const { mesNome, livros: favs, dias, totalNotas5NoAno } = m.mesDeOuro;
     const mesCap = mesNome.charAt(0).toUpperCase() + mesNome.slice(1);
+    const datasFav = favs.map((b) => parseDate(b.data)).filter(Boolean);
+    const primeiroMes = datasFav.length ? MESES_COMPLETOS[datasFav[0].getMonth()] : mesNome;
+    const ultimoMes = datasFav.length ? MESES_COMPLETOS[datasFav[datasFav.length - 1].getMonth()] : mesNome;
+    const cruzouMeses = primeiroMes !== ultimoMes;
+    const subtituloOuro = cruzouMeses ? 'Fase de ouro' : `${mesCap} de ouro`;
+    const periodoTexto = cruzouMeses ? `entre ${primeiroMes} e ${ultimoMes}` : `em ${mesNome}`;
     const tituloOuro =
       favs.length === 2
         ? totalNotas5NoAno === 2
@@ -799,9 +810,9 @@ export function buildCardsData(m, options = {}) {
       id: 'oct',
       html: `
         <section class="s oct">
-          <p class="small">${esc(mesCap)} de ouro</p>
+          <p class="small">${esc(subtituloOuro)}</p>
           <h2 class="d">${esc(tituloOuro)}</h2>
-          <p>${favs.length} leituras inesquecíveis concentradas em ${mesNome}, todas com nota máxima.</p>
+          <p>${favs.length} leituras inesquecíveis concentradas ${esc(periodoTexto)}, todas com nota máxima.</p>
           <div class="pair">
             ${pairBooks
               .map(
@@ -822,7 +833,7 @@ export function buildCardsData(m, options = {}) {
   const orbitHtml = orbPool
     .map((b, i) => {
       const deg = (i / Math.max(1, orbPool.length)) * 360;
-      return `<div class="orbit-slot" style="transform:rotate(${deg}deg) translateY(calc(-1 * min(36vw,142px))) rotate(${-deg}deg)"><div class="orbit-item">${renderCover(b)}</div></div>`;
+      return `<div class="orbit-slot" style="transform:rotate(${deg}deg) translateY(calc(-1 * var(--orb-r, min(36vw, 142px)))) rotate(${-deg}deg)"><div class="orbit-item">${renderCover(b)}</div></div>`;
     })
     .join('');
 
@@ -881,7 +892,10 @@ export function buildCardsData(m, options = {}) {
     : books[0]?.autor || '—';
   const generoResumo = m.generoDoAno?.nome || 'Variado';
   const destaqueNota = m.top5[0]
-    ? { valor: m.top5[0].titulo, rotulo: 'nota máxima' }
+    ? {
+        valor: m.top5[0].titulo,
+        rotulo: Number(m.top5[0].nota) >= 5 ? 'nota máxima' : 'melhor avaliado',
+      }
     : books[0]
     ? { valor: [...books].sort((a, b) => (b.paginas || 0) - (a.paginas || 0))[0].titulo, rotulo: 'maior leitura' }
     : { valor: '—', rotulo: 'destaque' };

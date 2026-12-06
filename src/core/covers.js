@@ -44,13 +44,19 @@ export function obterDoCache(livro) {
 
 export function salvarNoCache(livro, dados) {
   const cache = lerCache();
+  const agora = Date.now();
+  for (const [k, v] of Object.entries(cache)) {
+    if (!v || agora - (v.ts || 0) >= CACHE_TTL_MS) {
+      delete cache[k];
+    }
+  }
   const entry = {
     capa: dados.capa || '',
     paginas: dados.paginas || null,
     genero: dados.genero || '',
     anoPublicacao: dados.anoPublicacao || null,
     tipo: dados.tipo || '',
-    ts: Date.now(),
+    ts: agora,
   };
   for (const k of chavesCache(livro)) {
     cache[k] = entry;
@@ -59,7 +65,11 @@ export function salvarNoCache(livro, dados) {
 }
 
 function isIsbnBrasileiro(isbn) {
-  return /^(97885|97865|85)/.test(String(isbn || '').replace(/[^0-9]/g, ''));
+  const clean = String(isbn || '').replace(/[^0-9Xx]/g, '');
+  return (
+    (clean.length === 13 && /^(97885|97865)/.test(clean)) ||
+    (clean.length === 10 && /^(85|65)/.test(clean))
+  );
 }
 
 const STOPWORDS = new Set(['a', 'o', 'os', 'as', 'de', 'da', 'do', 'das', 'dos', 'e', 'em', 'um', 'uma', 'no', 'na', 'por', 'the', 'of', 'and', 'in']);

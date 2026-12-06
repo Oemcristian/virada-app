@@ -25,6 +25,7 @@ export function mountStoryViewer(container, cardsHtml) {
 
   let cur = -1;
   const animatedCounts = new Set();
+  const rafIds = new Set();
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const countUp = (el) => {
@@ -40,9 +41,13 @@ export function mountStoryViewer(container, cardsHtml) {
     const step = (t) => {
       const k = Math.min(1, (t - t0) / dur);
       el.textContent = fmt(Math.round(to * (1 - (1 - k) ** 3)));
-      if (k < 1) requestAnimationFrame(step);
+      if (k < 1) {
+        const id = requestAnimationFrame(step);
+        rafIds.add(id);
+      }
     };
-    requestAnimationFrame(step);
+    const id = requestAnimationFrame(step);
+    rafIds.add(id);
   };
 
   const setCur = (i) => {
@@ -85,6 +90,30 @@ export function mountStoryViewer(container, cardsHtml) {
     go(cur + 1);
   });
 
+  deck.addEventListener(
+    'error',
+    (e) => {
+      const img = e.target;
+      if (!img || img.tagName !== 'IMG') return;
+      if (img.classList.contains('rec-cover-img')) {
+        img.remove();
+        return;
+      }
+      if (img.classList.contains('cv')) {
+        const fallback = document.createElement('div');
+        fallback.className = `${img.className} fake`;
+        const inlineStyle = img.getAttribute('style');
+        if (inlineStyle) fallback.setAttribute('style', inlineStyle);
+        const titleSpan = document.createElement('span');
+        titleSpan.textContent = img.getAttribute('alt') || 'Livro';
+        const icon = document.createElement('i');
+        fallback.append(titleSpan, icon);
+        img.replaceWith(fallback);
+      }
+    },
+    true
+  );
+
   deck.addEventListener('click', (e) => {
     if (e.target.closest('a, button')) return;
     const rect = deck.getBoundingClientRect();
@@ -110,6 +139,10 @@ export function mountStoryViewer(container, cardsHtml) {
     getSlideCount: () => slides.length,
     getSlides: () => slides,
     destroy: () => {
+      for (const id of rafIds) {
+        cancelAnimationFrame(id);
+      }
+      rafIds.clear();
       window.removeEventListener('keydown', onKeyDown);
       ro.disconnect();
     },
