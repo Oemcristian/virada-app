@@ -2417,8 +2417,18 @@ img.cv {
   font-size: 34px;
 }
 
-.export-stage img.cv {
-  box-shadow: 0 0 0 1px rgba(26, 26, 46, 0.22), 2px 2px 0 #fbf9f4, 3px 3px 0 rgba(26, 26, 46, 0.18);
+.export-stage img.cv,
+.export-stage .fake {
+  box-shadow: none;
+  border: 1px solid rgba(26, 26, 46, 0.2);
+}
+
+.export-stage .trait-pill,
+.export-stage .rec-main,
+.export-stage .end .card,
+.export-stage .stamp,
+.export-stage .rank > div:first-child {
+  box-shadow: none;
 }
 
 .export-stage .badge {
