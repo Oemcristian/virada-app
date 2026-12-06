@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#FFE800" stroke="#1A1A2E" stroke-width="4"/>
+  <path d="M46 4 L60 18 L46 18 Z" fill="#E6CF00"/>
+  <text x="32" y="42" text-anchor="middle" font-family="Georgia, serif" font-weight="900" font-size="28" fill="#FF48B0" transform="translate(2 2)">PV</text>
+  <text x="32" y="42" text-anchor="middle" font-family="Georgia, serif" font-weight="900" font-size="28" fill="#0078BF">PV</text>
+</svg>

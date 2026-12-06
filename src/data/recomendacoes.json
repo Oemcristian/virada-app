@@ -1,0 +1,617 @@
+{
+  "_como_usar": "Catálogo curado. 'generos' lista livros por gênero (mesmos nomes da ESPECIFICACAO, seção 5). 'perfis' diz quais gêneros recomendar para cada perfil, em ordem de prioridade. 'padrao' é usado quando nada mais servir. O link é https://www.amazon.com.br/dp/{asin}?tag={AMAZON_TAG}. Todos os ASINs foram conferidos com a capa da edição brasileira em 05/12/2026. Para adicionar um livro, pegue os 10 caracteres depois de /dp/ no endereço da Amazon. Livros com \"joia\": true são menos conhecidos e bem avaliados: ganham +2 pontos e aparecem primeiro no catálogo do gênero.",
+  "perfis": {
+    "romantico": [
+      "Romance"
+    ],
+    "terror": [
+      "Terror",
+      "Suspense"
+    ],
+    "detetive": [
+      "Suspense",
+      "Terror"
+    ],
+    "futuro": [
+      "Ficção Científica"
+    ],
+    "otaku": [
+      "Shonen / Mangá",
+      "HQ"
+    ],
+    "hq": [
+      "HQ",
+      "Shonen / Mangá"
+    ],
+    "explorador": [
+      "Fantasia",
+      "Ficção Científica"
+    ],
+    "filosofo": [
+      "Filosofia",
+      "Clássico"
+    ],
+    "aprendiz": [
+      "Não-Ficção",
+      "Filosofia"
+    ],
+    "biografias": [
+      "Biografia",
+      "Não-Ficção"
+    ],
+    "poeta": [
+      "Poesia",
+      "Clássico"
+    ],
+    "classicos": [
+      "Clássico",
+      "Filosofia"
+    ],
+    "humor": [
+      "Comédia",
+      "Jovem Adulto"
+    ],
+    "fe": [
+      "Religião",
+      "Filosofia"
+    ],
+    "jovem": [
+      "Jovem Adulto",
+      "Fantasia"
+    ]
+  },
+  "generos": {
+    "Ficção Científica": [
+      {
+        "titulo": "Klara e o Sol",
+        "autor": "Kazuo Ishiguro",
+        "asin": "6559210235",
+        "isbn10": "6559210235",
+        "motivo": "O mundo visto por uma amiga artificial. Delicado e devastador, do vencedor do Nobel.",
+        "joia": true
+      },
+      {
+        "titulo": "Kindred: laços de sangue",
+        "autor": "Octavia E. Butler",
+        "asin": "8592795192",
+        "isbn10": "8592795192",
+        "motivo": "Viagem no tempo até uma fazenda escravocrata. A obra-prima da dama da ficção científica.",
+        "joia": true
+      },
+      {
+        "titulo": "Duna",
+        "autor": "Frank Herbert",
+        "asin": "857657313X",
+        "isbn10": "857657313X",
+        "motivo": "A saga que inventou a ficção científica épica: política, religião e um deserto inteiro.",
+        "joia": false
+      },
+      {
+        "titulo": "1984",
+        "autor": "George Orwell",
+        "asin": "8535914846",
+        "isbn10": "8535914846",
+        "motivo": "A distopia que todo mundo cita. Agora é a sua vez.",
+        "joia": false
+      },
+      {
+        "titulo": "Fundação",
+        "autor": "Isaac Asimov",
+        "asin": "8576570661",
+        "isbn10": "8576570661",
+        "motivo": "Asimov no auge: um império caindo e um plano de mil anos.",
+        "joia": false
+      },
+      {
+        "titulo": "Admirável mundo novo",
+        "autor": "Aldous Huxley",
+        "asin": "8525056006",
+        "isbn10": "8525056006",
+        "motivo": "Uma distopia feliz demais para ser verdade.",
+        "joia": false
+      }
+    ],
+    "Não-Ficção": [
+      {
+        "titulo": "O andar do bêbado",
+        "autor": "Leonard Mlodinow",
+        "asin": "8537801550",
+        "isbn10": "8537801550",
+        "motivo": "Como o acaso decide muito mais da sua vida do que você imagina.",
+        "joia": true
+      },
+      {
+        "titulo": "Hábitos Atômicos",
+        "autor": "James Clear",
+        "asin": "8550807567",
+        "isbn10": "8550807567",
+        "motivo": "Pequenas mudanças, resultados enormes. O livro de não-ficção mais recomendado da década.",
+        "joia": false
+      },
+      {
+        "titulo": "Sapiens: uma breve história da humanidade",
+        "autor": "Yuval Noah Harari",
+        "asin": "8525432180",
+        "isbn10": "8525432180",
+        "motivo": "A história da humanidade contada como um thriller.",
+        "joia": false
+      },
+      {
+        "titulo": "Rápido e devagar",
+        "autor": "Daniel Kahneman",
+        "asin": "853900383X",
+        "isbn10": "853900383X",
+        "motivo": "Entenda como a sua mente decide, e por que ela erra.",
+        "joia": false
+      },
+      {
+        "titulo": "O poder do hábito",
+        "autor": "Charles Duhigg",
+        "asin": "8539004119",
+        "isbn10": "8539004119",
+        "motivo": "Por que fazemos o que fazemos, e como mudar.",
+        "joia": false
+      },
+      {
+        "titulo": "Mindset: a nova psicologia do sucesso",
+        "autor": "Carol S. Dweck",
+        "asin": "8547000240",
+        "isbn10": "8547000240",
+        "motivo": "A diferença entre achar que nasceu pronto e saber que pode aprender.",
+        "joia": false
+      }
+    ],
+    "Romance": [
+      {
+        "titulo": "Tudo é rio",
+        "autor": "Carla Madeira",
+        "asin": "6555871784",
+        "isbn10": "6555871784",
+        "motivo": "Romance brasileiro intenso sobre amor, ciúme e perdão. Difícil de largar e de esquecer.",
+        "joia": true
+      },
+      {
+        "titulo": "É assim que acaba",
+        "autor": "Colleen Hoover",
+        "asin": "8501112518",
+        "isbn10": "8501112518",
+        "motivo": "Romance que dói e não sai da cabeça. Prepare os lenços.",
+        "joia": false
+      },
+      {
+        "titulo": "Os sete maridos de Evelyn Hugo",
+        "autor": "Taylor Jenkins Reid",
+        "asin": "8584391509",
+        "isbn10": "8584391509",
+        "motivo": "Glamour de Hollywood, segredos e uma história de amor que surpreende.",
+        "joia": false
+      },
+      {
+        "titulo": "Como eu era antes de você",
+        "autor": "Jojo Moyes",
+        "asin": "8580573297",
+        "isbn10": "8580573297",
+        "motivo": "Um romance que começa leve e termina no coração.",
+        "joia": false
+      },
+      {
+        "titulo": "A hipótese do amor",
+        "autor": "Ali Hazelwood",
+        "asin": "6555653302",
+        "isbn10": "6555653302",
+        "motivo": "Comédia romântica entre cientistas. Leve e divertida.",
+        "joia": false
+      }
+    ],
+    "Fantasia": [
+      {
+        "titulo": "Piranesi",
+        "autor": "Susanna Clarke",
+        "asin": "6586015316",
+        "isbn10": "6586015316",
+        "motivo": "Um labirinto de salões, estátuas e marés. Fantasia curta, estranha e linda, vencedora do Women's Prize.",
+        "joia": true
+      },
+      {
+        "titulo": "O nome do vento",
+        "autor": "Patrick Rothfuss",
+        "asin": "8599296493",
+        "isbn10": "8599296493",
+        "motivo": "Fantasia com uma das narrações mais bonitas do gênero.",
+        "joia": false
+      },
+      {
+        "titulo": "A guerra dos tronos",
+        "autor": "George R. R. Martin",
+        "asin": "8556510787",
+        "isbn10": "8556510787",
+        "motivo": "Intriga, traição e dragões. Nenhum personagem está a salvo.",
+        "joia": false
+      },
+      {
+        "titulo": "O hobbit",
+        "autor": "J.R.R. Tolkien",
+        "asin": "8595084742",
+        "isbn10": "8595084742",
+        "motivo": "A porta de entrada para a Terra-média.",
+        "joia": false
+      },
+      {
+        "titulo": "Harry Potter e a pedra filosofal",
+        "autor": "J.K. Rowling",
+        "asin": "8532530788",
+        "isbn10": "8532530788",
+        "motivo": "Nunca é tarde para pegar o trem para Hogwarts.",
+        "joia": false
+      },
+      {
+        "titulo": "O olho do mundo (A Roda do Tempo)",
+        "autor": "Robert Jordan",
+        "asin": "8580573629",
+        "isbn10": "8580573629",
+        "motivo": "Uma das maiores sagas de fantasia já escritas. Ótima para maratonar.",
+        "joia": false
+      }
+    ],
+    "Jovem Adulto": [
+      {
+        "titulo": "Aristóteles e Dante descobrem os segredos do universo",
+        "autor": "Benjamin Alire Sáenz",
+        "asin": "8565765350",
+        "isbn10": "8565765350",
+        "motivo": "Amizade, descoberta e família num verão no Texas. Delicado do começo ao fim.",
+        "joia": true
+      },
+      {
+        "titulo": "A culpa é das estrelas",
+        "autor": "John Green",
+        "asin": "8580572266",
+        "isbn10": "8580572266",
+        "motivo": "Para rir e chorar na mesma página.",
+        "joia": false
+      },
+      {
+        "titulo": "Percy Jackson e o ladrão de raios",
+        "autor": "Rick Riordan",
+        "asin": "8580575397",
+        "isbn10": "8580575397",
+        "motivo": "Mitologia grega com humor e aventura do começo ao fim.",
+        "joia": false
+      },
+      {
+        "titulo": "Jogos vorazes",
+        "autor": "Suzanne Collins",
+        "asin": "8579800242",
+        "isbn10": "8579800242",
+        "motivo": "Distopia, sobrevivência e uma heroína inesquecível.",
+        "joia": false
+      }
+    ],
+    "Terror": [
+      {
+        "titulo": "As coisas que perdemos no fogo",
+        "autor": "Mariana Enriquez",
+        "asin": "8551001442",
+        "isbn10": "8551001442",
+        "motivo": "Contos de terror urbano que começam no cotidiano e terminam no pesadelo.",
+        "joia": true
+      },
+      {
+        "titulo": "Nossa parte de noite",
+        "autor": "Mariana Enriquez",
+        "asin": "6555601809",
+        "isbn10": "6555601809",
+        "motivo": "Terror argentino com seitas, ditadura e herança maldita. Um calhamaço que vale cada página.",
+        "joia": true
+      },
+      {
+        "titulo": "It: a coisa",
+        "autor": "Stephen King",
+        "asin": "8560280944",
+        "isbn10": "8560280944",
+        "motivo": "O clássico do medo de Stephen King. Vai olhar bueiros de outro jeito.",
+        "joia": false
+      },
+      {
+        "titulo": "O iluminado",
+        "autor": "Stephen King",
+        "asin": "8581050484",
+        "isbn10": "8581050484",
+        "motivo": "Um hotel isolado, um inverno longo e uma família à beira do abismo.",
+        "joia": false
+      },
+      {
+        "titulo": "Caixa de pássaros",
+        "autor": "Josh Malerman",
+        "asin": "8580576520",
+        "isbn10": "8580576520",
+        "motivo": "Terror de não poder abrir os olhos. Tensão em cada página.",
+        "joia": false
+      }
+    ],
+    "Biografia": [
+      {
+        "titulo": "A menina da montanha",
+        "autor": "Tara Westover",
+        "asin": "8532531229",
+        "isbn10": "8532531229",
+        "motivo": "A garota que só pisou numa escola aos 17 anos e chegou ao doutorado em Cambridge.",
+        "joia": true
+      },
+      {
+        "titulo": "Steve Jobs",
+        "autor": "Walter Isaacson",
+        "asin": "8535919716",
+        "isbn10": "8535919716",
+        "motivo": "A biografia definitiva de quem mudou a tecnologia.",
+        "joia": false
+      },
+      {
+        "titulo": "O diário de Anne Frank",
+        "autor": "Anne Frank",
+        "asin": "8501044458",
+        "isbn10": "8501044458",
+        "motivo": "Um dos relatos mais importantes do século XX.",
+        "joia": false
+      }
+    ],
+    "Clássico": [
+      {
+        "titulo": "Torto arado",
+        "autor": "Itamar Vieira Junior",
+        "asin": "6580309318",
+        "isbn10": "6580309318",
+        "motivo": "Duas irmãs, uma faca e a terra. Já nasceu clássico da literatura brasileira.",
+        "joia": true
+      },
+      {
+        "titulo": "Cem anos de solidão",
+        "autor": "Gabriel García Márquez",
+        "asin": "8501012076",
+        "isbn10": "8501012076",
+        "motivo": "O romance que definiu o realismo mágico.",
+        "joia": false
+      },
+      {
+        "titulo": "A metamorfose",
+        "autor": "Franz Kafka",
+        "asin": "8571646856",
+        "isbn10": "8571646856",
+        "motivo": "Curto, estranho e impossível de esquecer.",
+        "joia": false
+      },
+      {
+        "titulo": "A peste",
+        "autor": "Albert Camus",
+        "asin": "8501111260",
+        "isbn10": "8501111260",
+        "motivo": "Camus sobre solidariedade e absurdo em uma cidade em quarentena.",
+        "joia": false
+      }
+    ],
+    "Comédia": [
+      {
+        "titulo": "O guia do mochileiro das galáxias",
+        "autor": "Douglas Adams",
+        "asin": "8599296574",
+        "isbn10": "8599296574",
+        "motivo": "A comédia de ficção científica mais amada de todos os tempos. Não entre em pânico.",
+        "joia": false
+      }
+    ],
+    "Filosofia": [
+      {
+        "titulo": "Ideias para adiar o fim do mundo",
+        "autor": "Ailton Krenak",
+        "asin": "8535932410",
+        "isbn10": "8535932410",
+        "motivo": "Pouco mais de cem páginas que mudam como você olha para a natureza e para o progresso.",
+        "joia": true
+      },
+      {
+        "titulo": "Vigiar e punir",
+        "autor": "Michel Foucault",
+        "asin": "8532605087",
+        "isbn10": "8532605087",
+        "motivo": "O livro que mudou como pensamos poder, prisões e controle.",
+        "joia": false
+      },
+      {
+        "titulo": "Meditações",
+        "autor": "Marco Aurélio",
+        "asin": "8552100916",
+        "isbn10": "8552100916",
+        "motivo": "O diário de um imperador estoico. Um capítulo por dia basta.",
+        "joia": false
+      },
+      {
+        "titulo": "A origem da desigualdade entre os homens",
+        "autor": "Jean-Jacques Rousseau",
+        "asin": "858285062X",
+        "isbn10": "858285062X",
+        "motivo": "Rousseau e a pergunta que ainda não foi respondida.",
+        "joia": false
+      }
+    ],
+    "HQ": [
+      {
+        "titulo": "Daytripper",
+        "autor": "Fábio Moon e Gabriel Bá",
+        "asin": "8573517719",
+        "isbn10": "8573517719",
+        "motivo": "Uma vida contada em dez dias, pelos gêmeos brasileiros premiados com o Eisner.",
+        "joia": true
+      },
+      {
+        "titulo": "Maus",
+        "autor": "Art Spiegelman",
+        "asin": "8535906282",
+        "isbn10": "8535906282",
+        "motivo": "A graphic novel que ganhou o Pulitzer.",
+        "joia": false
+      }
+    ],
+    "Suspense": [
+      {
+        "titulo": "O homem de giz",
+        "autor": "C. J. Tudor",
+        "asin": "8551002937",
+        "isbn10": "8551002937",
+        "motivo": "Amigos de infância, desenhos de giz e um crime que volta 30 anos depois. Para quem gosta de King.",
+        "joia": true
+      },
+      {
+        "titulo": "A paciente silenciosa",
+        "autor": "Alex Michaelides",
+        "asin": "8501116432",
+        "isbn10": "8501116432",
+        "motivo": "Um thriller psicológico com um final que ninguém adivinha.",
+        "joia": false
+      },
+      {
+        "titulo": "Verity",
+        "autor": "Colleen Hoover",
+        "asin": "8501117846",
+        "isbn10": "8501117846",
+        "motivo": "Suspense sombrio e viciante. Difícil largar.",
+        "joia": false
+      }
+    ],
+    "Poesia": [
+      {
+        "titulo": "Um útero é do tamanho de um punho",
+        "autor": "Angélica Freitas",
+        "asin": "8540502518",
+        "isbn10": "8540502518",
+        "motivo": "Poemas afiados e engraçados sobre o que esperam da mulher.",
+        "joia": true
+      },
+      {
+        "titulo": "Outros jeitos de usar a boca",
+        "autor": "Rupi Kaur",
+        "asin": "8542209303",
+        "isbn10": "8542209303",
+        "motivo": "Poemas curtos e intensos que viraram fenômeno.",
+        "joia": false
+      },
+      {
+        "titulo": "Sentimento do mundo",
+        "autor": "Carlos Drummond de Andrade",
+        "asin": "8535921184",
+        "isbn10": "8535921184",
+        "motivo": "Drummond olhando para o mundo e para dentro.",
+        "joia": false
+      },
+      {
+        "titulo": "Toda poesia",
+        "autor": "Paulo Leminski",
+        "asin": "8535922237",
+        "isbn10": "8535922237",
+        "motivo": "Leminski inteiro, entre o haicai e a piada.",
+        "joia": false
+      },
+      {
+        "titulo": "Antologia poética",
+        "autor": "Carlos Drummond de Andrade",
+        "asin": "8501062863",
+        "isbn10": "8501062863",
+        "motivo": "O melhor de Drummond, escolhido por ele mesmo.",
+        "joia": false
+      }
+    ],
+    "Religião": [
+      {
+        "titulo": "O peso da glória",
+        "autor": "C. S. Lewis",
+        "asin": "8578600657",
+        "isbn10": "8578600657",
+        "motivo": "Os sermões mais bonitos de Lewis. Menos conhecido que Cristianismo puro e simples, e tão bom quanto.",
+        "joia": true
+      },
+      {
+        "titulo": "Cartas de um diabo a seu aprendiz",
+        "autor": "C. S. Lewis",
+        "asin": "857860184X",
+        "isbn10": "857860184X",
+        "motivo": "Fé e ironia nas cartas de um demônio veterano.",
+        "joia": false
+      },
+      {
+        "titulo": "Cristianismo puro e simples",
+        "autor": "C. S. Lewis",
+        "asin": "8578601777",
+        "isbn10": "8578601777",
+        "motivo": "O clássico de C. S. Lewis sobre o essencial da fé.",
+        "joia": false
+      },
+      {
+        "titulo": "O peregrino",
+        "autor": "John Bunyan",
+        "asin": "8573254424",
+        "isbn10": "8573254424",
+        "motivo": "A jornada alegórica mais lida da história cristã.",
+        "joia": false
+      }
+    ],
+    "Shonen / Mangá": [
+      {
+        "titulo": "Pluto vol. 1",
+        "autor": "Naoki Urasawa",
+        "asin": "8542608798",
+        "isbn10": "8542608798",
+        "motivo": "Robôs, um detetive e um assassino em série. Urasawa recontando Astro Boy para adultos.",
+        "joia": true
+      },
+      {
+        "titulo": "Codename Sailor V vol. 1",
+        "autor": "Naoko Takeuchi",
+        "asin": "8545700180",
+        "isbn10": "8545700180",
+        "motivo": "O mangá que deu origem a Sailor Moon.",
+        "joia": false
+      }
+    ]
+  },
+  "padrao": [
+    {
+      "titulo": "Piranesi",
+      "autor": "Susanna Clarke",
+      "asin": "6586015316",
+      "isbn10": "6586015316",
+      "motivo": "Um labirinto de salões, estátuas e marés. Fantasia curta, estranha e linda, vencedora do Women's Prize.",
+      "joia": true
+    },
+    {
+      "titulo": "O homem de giz",
+      "autor": "C. J. Tudor",
+      "asin": "8551002937",
+      "isbn10": "8551002937",
+      "motivo": "Amigos de infância, desenhos de giz e um crime que volta 30 anos depois. Para quem gosta de King.",
+      "joia": true
+    },
+    {
+      "titulo": "Torto arado",
+      "autor": "Itamar Vieira Junior",
+      "asin": "6580309318",
+      "isbn10": "6580309318",
+      "motivo": "Duas irmãs, uma faca e a terra. Já nasceu clássico da literatura brasileira.",
+      "joia": true
+    },
+    {
+      "titulo": "Klara e o Sol",
+      "autor": "Kazuo Ishiguro",
+      "asin": "6559210235",
+      "isbn10": "6559210235",
+      "motivo": "O mundo visto por uma amiga artificial. Delicado e devastador, do vencedor do Nobel.",
+      "joia": true
+    },
+    {
+      "titulo": "Tudo é rio",
+      "autor": "Carla Madeira",
+      "asin": "6555871784",
+      "isbn10": "6555871784",
+      "motivo": "Romance brasileiro intenso sobre amor, ciúme e perdão. Difícil de largar e de esquecer.",
+      "joia": true
+    }
+  ]
+}

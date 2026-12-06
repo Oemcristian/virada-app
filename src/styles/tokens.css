@@ -1,0 +1,45 @@
+:root {
+  color-scheme: dark;
+  --stage: #0b0b0f;
+  --ink: #111;
+  --ink2: #1A1A2E;
+  --paper: #f4efe4;
+  --paper2: #F5F4F0;
+  --paper-ruled: #F6F2E9;
+  --pink: #FF48B0;
+  --blue: #0078BF;
+  --yel: #FFE800;
+  --gold: #ffc61a;
+  --hl: #e9ff4a;
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--stage);
+  color: #fff;
+  font: 16px/1.45 "DM Sans", system-ui, sans-serif;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none;
+    transition: none;
+  }
+}
