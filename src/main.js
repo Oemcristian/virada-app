@@ -1,4 +1,4 @@
-import { inject } from '@vercel/analytics';
+import { inject, pageview } from '@vercel/analytics';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/app.css';
@@ -32,7 +32,38 @@ import { mountReviewView } from './ui/reviewView.js';
 import { buildCardsHtml, renderRecommendationCardInnerHtml } from './ui/cards.js';
 import { mountStoryViewer } from './ui/storyViewer.js';
 
-inject();
+inject({ disableAutoTrack: true });
+
+function normalizarPathname(pathname) {
+  if (!pathname || pathname === '/') return '/';
+  return pathname.replace(/\/+$/, '') || '/';
+}
+
+const rotaInicial = normalizarPathname(window.location.pathname) === '/a' ? '/a' : '/';
+
+function navegarPara(rota, historyState = {}) {
+  const atual = normalizarPathname(window.location.pathname);
+  if (atual !== rota) {
+    window.history.pushState(historyState, '', rota);
+    pageview({ route: rota, path: rota });
+  }
+}
+
+function restaurarRotaInicial() {
+  const atual = normalizarPathname(window.location.pathname);
+  if (atual === '/stories' || atual === '/recomendacao') {
+    window.history.replaceState({}, '', rotaInicial);
+  }
+}
+
+{
+  const pathAtual = normalizarPathname(window.location.pathname);
+  const rotaRegistro = pathAtual === '/a' ? '/a' : '/';
+  pageview({
+    route: rotaRegistro,
+    path: rotaRegistro + window.location.search,
+  });
+}
 
 const app = document.getElementById('app');
 
@@ -194,6 +225,7 @@ function renderCurrentView() {
       },
       onGenerateStories: () => {
         persistirRascunhoAgora();
+        navegarPara('/stories', { view: 'stories' });
         state.view = 'stories';
         renderCurrentView();
       },
@@ -254,7 +286,13 @@ function renderCurrentView() {
   syncActionsHeight();
 
   const storiesRoot = app.querySelector('#stories-root');
-  state.viewer = mountStoryViewer(storiesRoot, cardsHtml);
+  state.viewer = mountStoryViewer(storiesRoot, cardsHtml, {
+    onSlideChange: (_idx, slideEl) => {
+      if (slideEl?.dataset?.cardId === 'rec') {
+        navegarPara('/recomendacao', { view: 'stories', cardId: 'rec' });
+      }
+    },
+  });
 
   const storiesAbort = new AbortController();
 
@@ -390,11 +428,13 @@ function renderCurrentView() {
   };
 
   btnBackReview?.addEventListener('click', () => {
+    restaurarRotaInicial();
     state.view = 'review';
     renderCurrentView();
   });
 
   btnMakeMine?.addEventListener('click', () => {
+    restaurarRotaInicial();
     state.ehExemplo = false;
     state.livros = [];
     state.livrosAnoAnterior = [];
@@ -487,5 +527,13 @@ function renderCurrentView() {
     }
   });
 }
+
+window.addEventListener('popstate', () => {
+  const atual = normalizarPathname(window.location.pathname);
+  if ((atual === '/' || atual === '/a') && state.view === 'stories') {
+    state.view = !state.ehExemplo && state.livros.length > 0 ? 'review' : 'home';
+    renderCurrentView();
+  }
+});
 
 renderCurrentView();

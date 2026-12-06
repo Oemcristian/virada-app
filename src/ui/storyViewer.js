@@ -9,7 +9,7 @@ export function calcularValorContador(to, elapsedMs, durMs = 1200) {
   return Math.max(0, Math.min(target, Math.round(target * eased)));
 }
 
-export function mountStoryViewer(container, cardsHtml) {
+export function mountStoryViewer(container, cardsHtml, options = {}) {
   container.innerHTML = `
     <div class="phone" id="phone">
       <div class="bars" id="bars"></div>
@@ -77,6 +77,7 @@ export function mountStoryViewer(container, cardsHtml) {
     prevBtn.disabled = i === 0;
     nextBtn.disabled = i === slides.length - 1;
     if (i > 0) hint.style.visibility = 'hidden';
+    options.onSlideChange?.(i, slides[i]);
   };
 
   const go = (i) => {
