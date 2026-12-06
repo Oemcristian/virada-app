@@ -255,11 +255,40 @@ function materializarTextShadows(clone) {
   });
 }
 
-function materializarCapas3d(clone) {
-  clone.querySelectorAll('img.cv').forEach((img) => {
-    if (img.closest('.wall, .strip')) return;
+function criarCamadaOffset(z, x, y, bg, border, radius) {
+  const div = document.createElement('div');
+  div.setAttribute('aria-hidden', 'true');
+  div.style.position = 'absolute';
+  div.style.left = `${x}px`;
+  div.style.top = `${y}px`;
+  div.style.width = '100%';
+  div.style.height = '100%';
+  div.style.boxSizing = 'border-box';
+  div.style.background = bg;
+  div.style.border = border;
+  div.style.borderRadius = radius;
+  div.style.zIndex = z;
+  div.style.pointerEvents = 'none';
+  return div;
+}
 
-    const cs = getComputedStyle(img);
+function materializarCapas3d(clone) {
+  const slideRect = clone.getBoundingClientRect();
+
+  clone.querySelectorAll('img.cv, div.cv.fake').forEach((el) => {
+    if (el.closest('.wall')) {
+      const r = el.getBoundingClientRect();
+      if (
+        r.right < slideRect.left - 30 ||
+        r.left > slideRect.right + 30 ||
+        r.bottom < slideRect.top - 30 ||
+        r.top > slideRect.bottom + 30
+      ) {
+        return;
+      }
+    }
+
+    const cs = getComputedStyle(el);
     const wrap = document.createElement('div');
     wrap.className = 'exp-cv-wrap';
     wrap.style.position = cs.position === 'static' ? 'relative' : cs.position;
@@ -280,55 +309,93 @@ function materializarCapas3d(clone) {
     wrap.style.overflow = 'visible';
     wrap.style.display = 'block';
 
-    const isPair = Boolean(img.closest('.pair'));
+    const isPair = Boolean(el.closest('.pair'));
     const radius = cs.borderRadius || '10px';
 
     if (isPair) {
       const pink = document.createElement('div');
       pink.setAttribute('aria-hidden', 'true');
       pink.style.position = 'absolute';
-      pink.style.inset = '-2px';
-      pink.style.transform = 'translate(7px, 7px)';
+      pink.style.left = '5px';
+      pink.style.top = '5px';
+      pink.style.width = 'calc(100% + 4px)';
+      pink.style.height = 'calc(100% + 4px)';
       pink.style.background = '#FF48B0';
       pink.style.borderRadius = '12px';
       pink.style.zIndex = '1';
+      pink.style.pointerEvents = 'none';
       wrap.appendChild(pink);
     } else {
       const layers = [
-        { z: '0', x: 6, y: 7, bg: 'rgba(26, 26, 46, 0.22)', border: 'none' },
-        { z: '1', x: 4, y: 4, bg: '#ece7dc', border: '1px solid #bfb8a8' },
-        { z: '2', x: 2, y: 2, bg: '#ffffff', border: '1px solid #cfc9bc' },
+        { z: '0', x: 7, y: 8, bg: 'rgba(26, 26, 46, 0.22)', border: 'none' },
+        { z: '1', x: 5.5, y: 5.5, bg: '#f3efe6', border: '1px solid #b5ae9f' },
+        { z: '2', x: 3.5, y: 3.5, bg: '#faf8f2', border: '1px solid #c2bbb0' },
+        { z: '3', x: 1.8, y: 1.8, bg: '#ffffff', border: '1px solid #ccc6b9' },
       ];
       for (const l of layers) {
-        const div = document.createElement('div');
-        div.setAttribute('aria-hidden', 'true');
-        div.style.position = 'absolute';
-        div.style.inset = '0';
-        div.style.transform = `translate(${l.x}px, ${l.y}px)`;
-        div.style.background = l.bg;
-        div.style.border = l.border;
-        div.style.borderRadius = radius;
-        div.style.zIndex = l.z;
-        wrap.appendChild(div);
+        wrap.appendChild(criarCamadaOffset(l.z, l.x, l.y, l.bg, l.border, radius));
       }
     }
 
-    img.parentNode.insertBefore(wrap, img);
-    img.style.position = 'relative';
-    img.style.zIndex = '3';
-    img.style.width = '100%';
-    img.style.height = '100%';
-    img.style.margin = '0';
-    img.style.left = 'auto';
-    img.style.top = 'auto';
-    img.style.right = 'auto';
-    img.style.bottom = 'auto';
-    img.style.transform = 'none';
-    img.style.borderRadius = radius;
-    img.style.boxShadow = 'none';
-    img.style.border = isPair ? '3px solid #FFE800' : '1px solid rgba(26, 26, 46, 0.2)';
-    wrap.appendChild(img);
+    el.parentNode.insertBefore(wrap, el);
+    if (el.tagName === 'IMG') {
+      el.style.display = 'block';
+    }
+    el.style.position = 'relative';
+    el.style.zIndex = '4';
+    el.style.width = '100%';
+    el.style.height = '100%';
+    el.style.margin = '0';
+    el.style.left = 'auto';
+    el.style.top = 'auto';
+    el.style.right = 'auto';
+    el.style.bottom = 'auto';
+    el.style.transform = 'none';
+    el.style.borderRadius = radius;
+    el.style.boxShadow = 'none';
+    el.style.border = isPair ? '3px solid #FFE800' : '1px solid rgba(26, 26, 46, 0.25)';
+    wrap.appendChild(el);
   });
+}
+
+function materializarStamp(clone) {
+  const stamp = clone.querySelector('.stamp');
+  if (!stamp || !stamp.parentNode) return;
+
+  const cs = getComputedStyle(stamp);
+  const radius = cs.borderRadius || '30px';
+  const stampWrap = document.createElement('div');
+  stampWrap.className = 'exp-stamp-wrap';
+  stampWrap.style.position = 'absolute';
+  stampWrap.style.left = cs.left;
+  stampWrap.style.right = cs.right;
+  stampWrap.style.bottom = cs.bottom;
+  stampWrap.style.top = cs.top;
+  stampWrap.style.transform = cs.transform === 'none' ? '' : cs.transform;
+  stampWrap.style.transformOrigin = cs.transformOrigin;
+  stampWrap.style.zIndex = cs.zIndex && cs.zIndex !== 'auto' ? cs.zIndex : '2';
+  stampWrap.style.overflow = 'visible';
+
+  const layers = [
+    { z: '0', x: 17, y: 19, bg: 'rgba(26, 26, 46, 0.28)', border: 'none' },
+    { z: '1', x: 14, y: 14, bg: '#f3efe6', border: '1.5px solid #c6bfb0' },
+    { z: '2', x: 9.5, y: 9.5, bg: '#faf8f2', border: '1.5px solid #cfc9bc' },
+    { z: '3', x: 5, y: 5, bg: '#ffffff', border: '1.5px solid #d5cfc3' },
+  ];
+  for (const l of layers) {
+    stampWrap.appendChild(criarCamadaOffset(l.z, l.x, l.y, l.bg, l.border, radius));
+  }
+
+  stamp.parentNode.insertBefore(stampWrap, stamp);
+  stamp.style.position = 'relative';
+  stamp.style.left = 'auto';
+  stamp.style.right = 'auto';
+  stamp.style.top = 'auto';
+  stamp.style.bottom = 'auto';
+  stamp.style.transform = 'none';
+  stamp.style.zIndex = '4';
+  stamp.style.boxShadow = 'none';
+  stampWrap.appendChild(stamp);
 }
 
 function materializarBadgeEPill(clone) {
@@ -342,11 +409,14 @@ function materializarBadgeEPill(clone) {
     const pink = document.createElement('div');
     pink.setAttribute('aria-hidden', 'true');
     pink.style.position = 'absolute';
-    pink.style.inset = '0';
-    pink.style.transform = 'translate(3px, 3px)';
+    pink.style.left = '3px';
+    pink.style.top = '3px';
+    pink.style.width = '100%';
+    pink.style.height = '100%';
     pink.style.background = '#FF48B0';
     pink.style.borderRadius = '99px';
     pink.style.zIndex = '0';
+    pink.style.pointerEvents = 'none';
 
     pill.parentNode.insertBefore(pillWrap, pill);
     pill.style.position = 'relative';
@@ -404,6 +474,7 @@ function materializarBadgeEPill(clone) {
 function materializarSombrasParaExportacao(clone) {
   materializarTextShadows(clone);
   materializarCapas3d(clone);
+  materializarStamp(clone);
   materializarBadgeEPill(clone);
 }
 
