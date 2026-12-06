@@ -4,6 +4,40 @@ import { fmt } from './format.js';
 
 const dataUrlCache = new Map();
 
+async function esperarImagemPronta(img, timeoutMs = 4000) {
+  if (img.complete && img.naturalWidth > 1 && img.naturalHeight > 1) {
+    return true;
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      img.removeEventListener('load', onLoad);
+      img.removeEventListener('error', onError);
+      resolve(ok);
+    };
+    const onLoad = () => finish(img.naturalWidth > 1 && img.naturalHeight > 1);
+    const onError = () => finish(false);
+    const timer = setTimeout(() => finish(img.complete && img.naturalWidth > 1 && img.naturalHeight > 1), timeoutMs);
+    img.addEventListener('load', onLoad);
+    img.addEventListener('error', onError);
+    if (img.complete) onLoad();
+  });
+}
+
+function substituirPorFallback(img) {
+  const fallback = document.createElement('div');
+  fallback.className = `${img.className || 'cv'} fake`;
+  const inlineStyle = img.getAttribute('style');
+  if (inlineStyle) fallback.setAttribute('style', inlineStyle);
+  const titleSpan = document.createElement('span');
+  titleSpan.textContent = img.getAttribute('alt') || 'Livro';
+  fallback.appendChild(titleSpan);
+  img.replaceWith(fallback);
+}
+
 async function urlParaDataUrl(src) {
   if (!src || src.startsWith('data:') || src.startsWith('blob:')) {
     return src;
@@ -15,13 +49,16 @@ async function urlParaDataUrl(src) {
     const resp = await fetch(src, { mode: 'cors' });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const blob = await resp.blob();
+    if (!blob || blob.size <= 0 || (blob.type && !blob.type.startsWith('image/'))) {
+      throw new Error('Blob de imagem invalido');
+    }
     const dataUrl = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result || ''));
       reader.onerror = reject;
       reader.readAsDataURL(blob);
     });
-    dataUrlCache.set(src, dataUrl);
+    if (dataUrl) dataUrlCache.set(src, dataUrl);
     return dataUrl;
   } catch {
     // Tenta via Image com crossOrigin="anonymous" antes de desistir
@@ -32,10 +69,14 @@ async function urlParaDataUrl(src) {
         const timer = setTimeout(() => resolve(null), 5000);
         img.onload = () => {
           clearTimeout(timer);
+          if (img.naturalWidth <= 1 || img.naturalHeight <= 1) {
+            resolve(null);
+            return;
+          }
           try {
             const c = document.createElement('canvas');
-            c.width = img.naturalWidth || 1;
-            c.height = img.naturalHeight || 1;
+            c.width = img.naturalWidth;
+            c.height = img.naturalHeight;
             c.getContext('2d').drawImage(img, 0, 0);
             resolve(c.toDataURL('image/png'));
           } catch {
@@ -63,27 +104,24 @@ async function prepararImagensNoClone(clone) {
   await Promise.all(
     imgs.map(async (img) => {
       const src = img.getAttribute('src') || '';
-      if (!src) return;
-
-      // Imagens locais (/covers/... ou ./...) funcionam diretamente na mesma origem
-      const isLocal = src.startsWith('/') || src.startsWith('./') || src.startsWith(window.location.origin);
-      if (isLocal) return;
-
-      const dataUrl = await urlParaDataUrl(src);
-      if (dataUrl) {
-        img.setAttribute('src', dataUrl);
+      if (!src) {
+        substituirPorFallback(img);
         return;
       }
 
-      // Fallback seguro caso o servidor externo bloqueie CORS na captura do canvas
-      const fallback = document.createElement('div');
-      fallback.className = `${img.className || 'cv'} fake`;
-      const inlineStyle = img.getAttribute('style');
-      if (inlineStyle) fallback.setAttribute('style', inlineStyle);
-      const titleSpan = document.createElement('span');
-      titleSpan.textContent = img.getAttribute('alt') || 'Livro';
-      fallback.appendChild(titleSpan);
-      img.replaceWith(fallback);
+      const isLocal = src.startsWith('/') || src.startsWith('./') || src.startsWith(window.location.origin);
+      const dataUrl = await urlParaDataUrl(src);
+      if (dataUrl) {
+        img.setAttribute('src', dataUrl);
+      } else if (!isLocal) {
+        substituirPorFallback(img);
+        return;
+      }
+
+      const ok = await esperarImagemPronta(img);
+      if (!ok) {
+        substituirPorFallback(img);
+      }
     })
   );
 }
@@ -257,9 +295,9 @@ function materializarCapas3d(clone) {
       wrap.appendChild(pink);
     } else {
       const layers = [
-        { z: '0', x: 6, y: 7, bg: 'rgba(26, 26, 46, 0.16)', border: 'none' },
-        { z: '1', x: 4, y: 4, bg: '#e8e4da', border: '1px solid #c9c3b6' },
-        { z: '2', x: 2, y: 2, bg: '#fbf9f4', border: '1px solid #d8d3c7' },
+        { z: '0', x: 6, y: 7, bg: 'rgba(26, 26, 46, 0.22)', border: 'none' },
+        { z: '1', x: 4, y: 4, bg: '#ece7dc', border: '1px solid #bfb8a8' },
+        { z: '2', x: 2, y: 2, bg: '#ffffff', border: '1px solid #cfc9bc' },
       ];
       for (const l of layers) {
         const div = document.createElement('div');
@@ -399,6 +437,15 @@ export async function renderCardToBlob(slideEl) {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   try {
+    // Warm-up para o iOS Safari / WebKit rasterizar imagens dentro de <foreignObject>
+    if (clone.querySelectorAll('img').length > 0) {
+      await toCanvas(clone, {
+        width: 450,
+        height: 800,
+        pixelRatio: 1,
+        cacheBust: false,
+      }).catch(() => {});
+    }
     const rawCanvas = await toCanvas(clone, {
       width: 450,
       height: 800,
