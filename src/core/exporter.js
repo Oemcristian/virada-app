@@ -159,6 +159,216 @@ function dispararDownload(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+function parsePrimeiroTextShadow(textShadow) {
+  if (!textShadow || textShadow === 'none') return null;
+  const colorMatch = /rgba?\([^)]+\)|#[0-9a-fA-F]{3,8}/.exec(textShadow);
+  if (!colorMatch) return null;
+  const color = colorMatch[0];
+  const rest = textShadow.replace(color, '').trim();
+  const nums = rest.match(/-?\d+(?:\.\d+)?px/g);
+  if (!nums || nums.length < 2) return null;
+  const dx = parseFloat(nums[0]);
+  const dy = parseFloat(nums[1]);
+  if (!dx && !dy) return null;
+  return { color, dx, dy };
+}
+
+function materializarTextShadows(clone) {
+  const seletores =
+    '.d.num, .badge b, .vnum, .d.hero, .d.pv, .stamp .d, .end .card h3, .bigq, .tl .d, .author .d, .type .d, .end .d';
+  clone.querySelectorAll(seletores).forEach((el) => {
+    const cs = getComputedStyle(el);
+    const parsed = parsePrimeiroTextShadow(cs.textShadow);
+    if (!parsed) return;
+
+    const html = el.innerHTML;
+    if (!html.trim()) return;
+
+    const isBlockLike = cs.display === 'block' || cs.display === 'flex' || cs.display === 'grid';
+    const wrap = document.createElement('span');
+    wrap.style.position = 'relative';
+    wrap.style.display = isBlockLike ? 'block' : 'inline-block';
+    if (isBlockLike) wrap.style.width = '100%';
+
+    const shadow = document.createElement('span');
+    shadow.setAttribute('aria-hidden', 'true');
+    shadow.innerHTML = html;
+    shadow.style.position = 'absolute';
+    shadow.style.left = '0';
+    shadow.style.top = '0';
+    shadow.style.width = '100%';
+    shadow.style.transform = `translate(${parsed.dx}px, ${parsed.dy}px)`;
+    shadow.style.color = parsed.color;
+    shadow.style.textShadow = 'none';
+    shadow.style.zIndex = '0';
+    shadow.style.pointerEvents = 'none';
+
+    const fg = document.createElement('span');
+    fg.innerHTML = html;
+    fg.style.position = 'relative';
+    fg.style.display = isBlockLike ? 'block' : 'inline-block';
+    if (isBlockLike) fg.style.width = '100%';
+    fg.style.zIndex = '1';
+
+    wrap.append(shadow, fg);
+    el.innerHTML = '';
+    el.appendChild(wrap);
+    el.style.textShadow = 'none';
+  });
+}
+
+function materializarCapas3d(clone) {
+  clone.querySelectorAll('img.cv').forEach((img) => {
+    if (img.closest('.wall, .strip')) return;
+
+    const cs = getComputedStyle(img);
+    const wrap = document.createElement('div');
+    wrap.className = 'exp-cv-wrap';
+    wrap.style.position = cs.position === 'static' ? 'relative' : cs.position;
+    if (cs.position !== 'static') {
+      wrap.style.left = cs.left;
+      wrap.style.top = cs.top;
+      wrap.style.right = cs.right;
+      wrap.style.bottom = cs.bottom;
+    }
+    wrap.style.width = cs.width;
+    wrap.style.height = cs.height;
+    wrap.style.margin = cs.margin;
+    wrap.style.transform = cs.transform === 'none' ? '' : cs.transform;
+    wrap.style.transformOrigin = cs.transformOrigin;
+    wrap.style.zIndex = cs.zIndex;
+    wrap.style.flex = cs.flex;
+    wrap.style.borderRadius = cs.borderRadius || '10px';
+    wrap.style.overflow = 'visible';
+    wrap.style.display = 'block';
+
+    const isPair = Boolean(img.closest('.pair'));
+    const radius = cs.borderRadius || '10px';
+
+    if (isPair) {
+      const pink = document.createElement('div');
+      pink.setAttribute('aria-hidden', 'true');
+      pink.style.position = 'absolute';
+      pink.style.inset = '-2px';
+      pink.style.transform = 'translate(7px, 7px)';
+      pink.style.background = '#FF48B0';
+      pink.style.borderRadius = '12px';
+      pink.style.zIndex = '1';
+      wrap.appendChild(pink);
+    } else {
+      const layers = [
+        { z: '0', x: 6, y: 7, bg: 'rgba(26, 26, 46, 0.16)', border: 'none' },
+        { z: '1', x: 4, y: 4, bg: '#e8e4da', border: '1px solid #c9c3b6' },
+        { z: '2', x: 2, y: 2, bg: '#fbf9f4', border: '1px solid #d8d3c7' },
+      ];
+      for (const l of layers) {
+        const div = document.createElement('div');
+        div.setAttribute('aria-hidden', 'true');
+        div.style.position = 'absolute';
+        div.style.inset = '0';
+        div.style.transform = `translate(${l.x}px, ${l.y}px)`;
+        div.style.background = l.bg;
+        div.style.border = l.border;
+        div.style.borderRadius = radius;
+        div.style.zIndex = l.z;
+        wrap.appendChild(div);
+      }
+    }
+
+    img.parentNode.insertBefore(wrap, img);
+    img.style.position = 'relative';
+    img.style.zIndex = '3';
+    img.style.width = '100%';
+    img.style.height = '100%';
+    img.style.margin = '0';
+    img.style.left = 'auto';
+    img.style.top = 'auto';
+    img.style.right = 'auto';
+    img.style.bottom = 'auto';
+    img.style.transform = 'none';
+    img.style.borderRadius = radius;
+    img.style.boxShadow = 'none';
+    img.style.border = isPair ? '3px solid #FFE800' : '1px solid rgba(26, 26, 46, 0.2)';
+    wrap.appendChild(img);
+  });
+}
+
+function materializarBadgeEPill(clone) {
+  const pill = clone.querySelector('.trait-pill');
+  if (pill && pill.parentNode) {
+    const pillWrap = document.createElement('div');
+    pillWrap.className = 'exp-pill-wrap';
+    pillWrap.style.position = 'relative';
+    pillWrap.style.display = 'inline-grid';
+
+    const pink = document.createElement('div');
+    pink.setAttribute('aria-hidden', 'true');
+    pink.style.position = 'absolute';
+    pink.style.inset = '0';
+    pink.style.transform = 'translate(3px, 3px)';
+    pink.style.background = '#FF48B0';
+    pink.style.borderRadius = '99px';
+    pink.style.zIndex = '0';
+
+    pill.parentNode.insertBefore(pillWrap, pill);
+    pill.style.position = 'relative';
+    pill.style.zIndex = '1';
+    pill.style.boxShadow = 'none';
+    pillWrap.append(pink, pill);
+  }
+
+  const badge = clone.querySelector('.badge');
+  if (badge && badge.parentNode) {
+    const cs = getComputedStyle(badge);
+    const badgeWrap = document.createElement('div');
+    badgeWrap.className = 'exp-badge-wrap';
+    badgeWrap.style.position = 'relative';
+    badgeWrap.style.alignSelf = 'center';
+    badgeWrap.style.margin = cs.margin;
+    badgeWrap.style.width = cs.width;
+    badgeWrap.style.height = cs.height;
+    badgeWrap.style.display = 'block';
+
+    const outerRing = document.createElement('div');
+    outerRing.setAttribute('aria-hidden', 'true');
+    outerRing.style.position = 'absolute';
+    outerRing.style.inset = '-22px';
+    outerRing.style.borderRadius = '50%';
+    outerRing.style.background = 'rgba(255, 72, 176, 0.12)';
+    outerRing.style.zIndex = '0';
+    outerRing.style.pointerEvents = 'none';
+
+    const innerRing = document.createElement('div');
+    innerRing.setAttribute('aria-hidden', 'true');
+    innerRing.style.position = 'absolute';
+    innerRing.style.inset = '-10px';
+    innerRing.style.borderRadius = '50%';
+    innerRing.style.background = 'rgba(0, 120, 191, 0.16)';
+    innerRing.style.zIndex = '0';
+    innerRing.style.pointerEvents = 'none';
+
+    badge.parentNode.insertBefore(badgeWrap, badge);
+    badge.style.margin = '0';
+    badge.style.position = 'relative';
+    badge.style.zIndex = '1';
+    badge.style.boxShadow = 'none';
+    const orbit = badge.querySelector('.orbit');
+    if (orbit) orbit.style.zIndex = '3';
+    const textDiv = [...badge.children].find((el) => !el.classList.contains('orbit'));
+    if (textDiv) {
+      textDiv.style.position = 'relative';
+      textDiv.style.zIndex = '2';
+    }
+    badgeWrap.append(outerRing, innerRing, badge);
+  }
+}
+
+function materializarSombrasParaExportacao(clone) {
+  materializarTextShadows(clone);
+  materializarCapas3d(clone);
+  materializarBadgeEPill(clone);
+}
+
 export async function renderCardToBlob(slideEl) {
   if (document.fonts && document.fonts.ready) {
     await document.fonts.ready;
@@ -178,12 +388,14 @@ export async function renderCardToBlob(slideEl) {
   stage.appendChild(deck);
   document.body.appendChild(stage);
 
-  // Garante imagens decodificadas e layout estabilizado antes de capturar
+  // Garante imagens decodificadas e layout estabilizado antes de materializar camadas e capturar
   await Promise.all(
     [...clone.querySelectorAll('img')].map((img) =>
       typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve()
     )
   );
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  materializarSombrasParaExportacao(clone);
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   try {
