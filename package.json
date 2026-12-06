@@ -10,6 +10,7 @@
     "test": "node tests/csvParser.test.js && node tests/acceptance.test.js && node tests/dynamicCards.test.js && node tests/profiles.test.js && node tests/storage.test.js && node tests/coversAutocomplete.test.js && node tests/recommendations.test.js && node tests/fixesAudit.test.js"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "html-to-image": "^1.11.13",
     "jszip": "^3.10.1",
     "papaparse": "^5.5.3"

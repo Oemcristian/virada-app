@@ -1,3 +1,4 @@
+import { inject } from '@vercel/analytics';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/app.css';
@@ -27,6 +28,8 @@ import { mountHomeView } from './ui/homeView.js';
 import { mountReviewView } from './ui/reviewView.js';
 import { buildCardsHtml, renderRecommendationCardInnerHtml } from './ui/cards.js';
 import { mountStoryViewer } from './ui/storyViewer.js';
+
+inject();
 
 const app = document.getElementById('app');
 

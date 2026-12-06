@@ -28,7 +28,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|fonts/|dados/|covers/|favicon\\.svg|og-image\\.png).*)",
+      "source": "/((?!_vercel/|assets/|fonts/|dados/|covers/|favicon\\.svg|og-image\\.png).*)",
       "destination": "/index.html"
     }
   ]
